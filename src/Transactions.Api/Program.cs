@@ -36,8 +36,7 @@ builder.Services.AddScoped<CorrelationContext>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Ledger")
-    ?? throw new InvalidOperationException("A connection string 'Ledger' não foi configurada."));
+builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 

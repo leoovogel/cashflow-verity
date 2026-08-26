@@ -135,6 +135,36 @@ public class RegisterTransactionEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Valid_request_publishes_the_registered_event_carrying_the_request_correlation_id()
+    {
+        var correlationId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/transactions")
+        {
+            Content = JsonContent.Create(Sale())
+        };
+        request.Headers.Add("X-Correlation-Id", correlationId.ToString());
+
+        var response = await _client.SendAsync(request);
+
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var published = _factory.PublishedEvents.ShouldHaveSingleItem();
+        published.TransactionId.ShouldBe(created.GetProperty("id").GetGuid());
+        published.Type.ShouldBe("Credit");
+        published.Amount.ShouldBe(150.00m);
+        published.Date.ShouldBe(MerchantDay);
+        published.CorrelationId.ShouldBe(correlationId);
+    }
+
+    [Fact]
+    public async Task Repeated_idempotency_key_does_not_publish_the_event_a_second_time()
+    {
+        await PostWithIdempotencyKeyAsync("key-1", Sale());
+        await PostWithIdempotencyKeyAsync("key-1", Sale(amount: 999.00m));
+
+        _factory.PublishedEvents.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Correlation_id_from_the_request_is_echoed_back()
     {
         var correlationId = Guid.NewGuid();

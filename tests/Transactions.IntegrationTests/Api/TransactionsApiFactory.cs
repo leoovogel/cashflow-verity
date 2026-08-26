@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Shared.Contracts;
+using Transactions.Application.Ports;
 using Transactions.Infrastructure.Persistence;
 
 namespace Transactions.IntegrationTests.Api;
@@ -13,8 +15,11 @@ namespace Transactions.IntegrationTests.Api;
 internal sealed class TransactionsApiFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection _connection = new("Filename=:memory:");
+    private readonly RecordingEventPublisher _publisher = new();
 
     public FakeClock Clock { get; } = new("2026-08-26T02:00:00Z");
+
+    public IReadOnlyList<TransactionRegistered> PublishedEvents => _publisher.Published;
 
     public HttpClient CreateApiClient()
     {
@@ -50,6 +55,9 @@ internal sealed class TransactionsApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
+
+            services.RemoveAll<IEventPublisher>();
+            services.AddSingleton<IEventPublisher>(_publisher);
         });
     }
 
