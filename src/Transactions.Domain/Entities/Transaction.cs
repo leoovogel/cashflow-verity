@@ -11,6 +11,8 @@ public sealed class Transaction
 
     private readonly List<LedgerEntry> _entries = [];
 
+    private Transaction() => Description = string.Empty;
+
     private Transaction(TransactionType type, DateOnly date, string description, string? idempotencyKey, Guid correlationId, DateTime createdAt)
     {
         Id = Guid.CreateVersion7();
