@@ -66,6 +66,14 @@ public class TransactionTests
     }
 
     [Fact]
+    public void Amount_reflects_the_value_posted_to_the_ledger()
+    {
+        var transaction = Transaction.Register(Sale with { Amount = Money.From(42.50m) }, Clock);
+
+        transaction.Amount.ShouldBe(Money.From(42.50m));
+    }
+
+    [Fact]
     public void Ledger_entries_belong_to_the_registered_transaction()
     {
         var transaction = Transaction.Register(Sale, Clock);

@@ -8,7 +8,6 @@ namespace Transactions.Domain.Entities;
 public sealed class Transaction
 {
     private const int DescriptionMaxLength = 200;
-    private const int IdempotencyKeyMaxLength = 64;
 
     private readonly List<LedgerEntry> _entries = [];
 
@@ -39,12 +38,14 @@ public sealed class Transaction
 
     public IReadOnlyList<LedgerEntry> Entries => _entries;
 
+    public Money Amount => _entries[0].Amount;
+
     public static Transaction Register(NewTransaction newTransaction, TimeProvider clock)
     {
         var type = ValidateType(newTransaction.Type);
         var date = ResolveDate(newTransaction.Date, clock);
         var description = NormalizeDescription(newTransaction.Description);
-        var idempotencyKey = NormalizeIdempotencyKey(newTransaction.IdempotencyKey);
+        var idempotencyKey = IdempotencyKeyPolicy.Normalize(newTransaction.IdempotencyKey);
 
         var transaction = new Transaction(type, date, description, idempotencyKey, newTransaction.CorrelationId, clock.GetUtcNow().UtcDateTime);
         transaction.PostDoubleEntry(newTransaction.Amount);
@@ -104,19 +105,5 @@ public sealed class Transaction
             > DescriptionMaxLength => throw new DomainException($"A descrição do lançamento deve ter no máximo {DescriptionMaxLength} caracteres."),
             _ => normalized
         };
-    }
-
-    private static string? NormalizeIdempotencyKey(string? idempotencyKey)
-    {
-        var normalized = idempotencyKey?.Trim();
-
-        if (string.IsNullOrEmpty(normalized))
-        {
-            return null;
-        }
-
-        return normalized.Length > IdempotencyKeyMaxLength
-            ? throw new DomainException($"A Idempotency-Key deve ter no máximo {IdempotencyKeyMaxLength} caracteres.")
-            : normalized;
     }
 }
