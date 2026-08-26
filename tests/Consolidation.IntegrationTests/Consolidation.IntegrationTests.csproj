@@ -12,8 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Consolidado.Application\Consolidado.Application.csproj" />
-    <ProjectReference Include="..\..\src\Consolidado.Infrastructure\Consolidado.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Consolidation.Api\Consolidation.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

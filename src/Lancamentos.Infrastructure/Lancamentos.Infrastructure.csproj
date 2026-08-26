@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-  <ItemGroup>
-    <ProjectReference Include="..\Lancamentos.Application\Lancamentos.Application.csproj" />
-  </ItemGroup>
-
-</Project>

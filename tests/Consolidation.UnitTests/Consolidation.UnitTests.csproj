@@ -12,8 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Lancamentos.Domain\Lancamentos.Domain.csproj" />
-    <ProjectReference Include="..\..\src\Lancamentos.Application\Lancamentos.Application.csproj" />
+    <ProjectReference Include="..\..\src\Consolidation.Application\Consolidation.Application.csproj" />
+    <ProjectReference Include="..\..\src\Consolidation.Infrastructure\Consolidation.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

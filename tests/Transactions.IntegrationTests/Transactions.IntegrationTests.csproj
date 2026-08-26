@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Consolidado.Api\Consolidado.Api.csproj" />
+    <ProjectReference Include="..\..\src\Transactions.Api\Transactions.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

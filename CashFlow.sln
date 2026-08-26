@@ -5,31 +5,31 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Consolidado.Api", "src\Consolidado.Api\Consolidado.Api.csproj", "{6589BB09-9548-4C57-9F55-F55935380153}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Consolidation.Api", "src\Consolidation.Api\Consolidation.Api.csproj", "{6589BB09-9548-4C57-9F55-F55935380153}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Consolidado.Application", "src\Consolidado.Application\Consolidado.Application.csproj", "{0319BD0C-E194-4152-8254-CFC2AD982005}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Consolidation.Application", "src\Consolidation.Application\Consolidation.Application.csproj", "{0319BD0C-E194-4152-8254-CFC2AD982005}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shared.Contracts", "src\Shared.Contracts\Shared.Contracts.csproj", "{26BE412F-2286-4DCC-99FE-706D7D089E18}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Consolidado.Infrastructure", "src\Consolidado.Infrastructure\Consolidado.Infrastructure.csproj", "{D90F8E8D-23C2-40AE-8344-12636D812290}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Consolidation.Infrastructure", "src\Consolidation.Infrastructure\Consolidation.Infrastructure.csproj", "{D90F8E8D-23C2-40AE-8344-12636D812290}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lancamentos.Api", "src\Lancamentos.Api\Lancamentos.Api.csproj", "{E588D073-627D-48D1-9FD3-F12877C56FF9}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Transactions.Api", "src\Transactions.Api\Transactions.Api.csproj", "{E588D073-627D-48D1-9FD3-F12877C56FF9}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lancamentos.Application", "src\Lancamentos.Application\Lancamentos.Application.csproj", "{7B307EBC-9746-4CFE-ADFB-B4DB88F4F463}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Transactions.Application", "src\Transactions.Application\Transactions.Application.csproj", "{7B307EBC-9746-4CFE-ADFB-B4DB88F4F463}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lancamentos.Domain", "src\Lancamentos.Domain\Lancamentos.Domain.csproj", "{2439D9F3-8709-4AE5-A147-0580E40981FE}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Transactions.Domain", "src\Transactions.Domain\Transactions.Domain.csproj", "{2439D9F3-8709-4AE5-A147-0580E40981FE}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lancamentos.Infrastructure", "src\Lancamentos.Infrastructure\Lancamentos.Infrastructure.csproj", "{574D805C-C6D0-4825-BD34-E9322892B598}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Transactions.Infrastructure", "src\Transactions.Infrastructure\Transactions.Infrastructure.csproj", "{574D805C-C6D0-4825-BD34-E9322892B598}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Consolidado.IntegrationTests", "tests\Consolidado.IntegrationTests\Consolidado.IntegrationTests.csproj", "{B08E0CAD-2E0D-4B32-A9A9-A1CAA687C27D}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Consolidation.IntegrationTests", "tests\Consolidation.IntegrationTests\Consolidation.IntegrationTests.csproj", "{B08E0CAD-2E0D-4B32-A9A9-A1CAA687C27D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Consolidado.UnitTests", "tests\Consolidado.UnitTests\Consolidado.UnitTests.csproj", "{C5126F3C-30E1-4D08-9E04-221231B06FD3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Consolidation.UnitTests", "tests\Consolidation.UnitTests\Consolidation.UnitTests.csproj", "{C5126F3C-30E1-4D08-9E04-221231B06FD3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lancamentos.IntegrationTests", "tests\Lancamentos.IntegrationTests\Lancamentos.IntegrationTests.csproj", "{CCD2F11C-C466-49F2-AA20-9BC15DDE2B0E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Transactions.IntegrationTests", "tests\Transactions.IntegrationTests\Transactions.IntegrationTests.csproj", "{CCD2F11C-C466-49F2-AA20-9BC15DDE2B0E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lancamentos.UnitTests", "tests\Lancamentos.UnitTests\Lancamentos.UnitTests.csproj", "{2D56EE67-D2D2-4184-9D55-B69F2D00EBEE}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Transactions.UnitTests", "tests\Transactions.UnitTests\Transactions.UnitTests.csproj", "{2D56EE67-D2D2-4184-9D55-B69F2D00EBEE}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
