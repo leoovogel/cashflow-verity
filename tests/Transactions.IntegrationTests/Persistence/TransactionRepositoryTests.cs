@@ -46,6 +46,18 @@ public class TransactionRepositoryTests : IDisposable
         var stored = await repository.ListByDateAsync(MerchantDay, CancellationToken.None);
 
         stored.Single().Amount.ShouldBe(Money.From(1234.56m));
+        stored.Single().Amount.ToString().ShouldBe("1234.56");
+    }
+
+    [Fact]
+    public async Task Keeps_the_two_decimal_scale_after_a_round_trip()
+    {
+        await AddAsync(Sale(150.00m));
+
+        await using var context = _database.CreateContext();
+        var stored = await new TransactionRepository(context).ListByDateAsync(MerchantDay, CancellationToken.None);
+
+        stored.Single().Amount.ToString().ShouldBe("150.00");
     }
 
     [Fact]

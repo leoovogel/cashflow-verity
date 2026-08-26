@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Transactions.Application.Ports;
+using Transactions.Infrastructure.Messaging;
 using Transactions.Infrastructure.Persistence;
 using Transactions.Infrastructure.Repositories;
 
@@ -16,7 +17,15 @@ public static class DependencyInjection
                 npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, LedgerDbContext.Schema)));
 
         services.AddScoped<ITransactionRepository, TransactionRepository>();
+        services.AddSingleton<IEventPublisher, NoOpEventPublisher>();
 
         return services;
+    }
+
+    public static async Task MigrateLedgerAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+
+        await scope.ServiceProvider.GetRequiredService<LedgerDbContext>().Database.MigrateAsync(cancellationToken);
     }
 }
