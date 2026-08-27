@@ -4,7 +4,7 @@ public sealed class RabbitMqOptions
 {
     public const string SectionName = "RabbitMq";
 
-    public string Uri { get; init; } = "amqp://guest:guest@localhost:5672/";
+    public string Uri { get; init; } = string.Empty;
 
     public string ClientName { get; init; } = "transactions-api";
 

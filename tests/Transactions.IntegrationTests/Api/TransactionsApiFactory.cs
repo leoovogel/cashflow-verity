@@ -44,6 +44,7 @@ internal sealed class TransactionsApiFactory : WebApplicationFactory<Program>
 
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Ledger", "Host=test;Database=test;Username=test;Password=test");
+        builder.UseSetting("RabbitMq:Uri", "amqp://test:test@test:5672/");
 
         builder.ConfigureTestServices(services =>
         {

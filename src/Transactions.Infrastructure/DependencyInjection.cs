@@ -14,7 +14,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("Ledger")
-            ?? throw new InvalidOperationException("A connection string 'Ledger' não foi configurada.");
+            ?? throw new InvalidOperationException(
+                "A connection string 'Ledger' não foi configurada. Defina a variável de ambiente ConnectionStrings__Ledger (veja .env.example).");
 
         services.AddDbContext<LedgerDbContext>(options =>
             options.UseNpgsql(connectionString, npgsql =>
@@ -22,7 +23,13 @@ public static class DependencyInjection
 
         services.AddScoped<ITransactionRepository, TransactionRepository>();
 
-        services.Configure<RabbitMqOptions>(configuration.GetSection(RabbitMqOptions.SectionName));
+        services.AddOptions<RabbitMqOptions>()
+            .Bind(configuration.GetSection(RabbitMqOptions.SectionName))
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.Uri),
+                "A URI do RabbitMQ não foi configurada. Defina a variável de ambiente RabbitMq__Uri (veja .env.example).")
+            .ValidateOnStart();
+
         services.AddSingleton<RabbitMqConnection>();
         services.AddSingleton<IEventPublisher, RabbitMqEventPublisher>();
 
