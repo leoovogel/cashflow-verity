@@ -1,4 +1,5 @@
 using Consolidation.Api.Cors;
+using Consolidation.Api.Development;
 using Consolidation.Api.Diagnostics;
 using Consolidation.Api.Middlewares;
 using Consolidation.Api.Problems;
@@ -41,6 +42,7 @@ builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiIn
 }));
 
 builder.Services.AddDevelopmentCors(builder.Environment);
+builder.Services.AddDevelopmentReset(builder.Environment);
 builder.Services.AddDailyBalanceRateLimiter(builder.Configuration);
 builder.Services.AddScoped<CorrelationContext>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -72,6 +74,8 @@ app.UseExceptionHandler();
 app.UseRateLimiter();
 
 app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthReportWriter.WriteAsync });
+
+app.MapDevelopmentReset();
 
 app.MapControllers();
 

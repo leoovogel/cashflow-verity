@@ -43,5 +43,6 @@ jobs:
 
       - name: Testar
         env:
+          ConnectionStrings__Ledger: "Host=localhost;Port=5432;Database=cashflow;Username=cashflow;Password=cashflow"
           ConnectionStrings__Consolidation: "Host=localhost;Port=5432;Database=cashflow;Username=cashflow;Password=cashflow"
         run: dotnet test --no-build --configuration Release --verbosity minimal

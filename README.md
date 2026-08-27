@@ -62,7 +62,7 @@ Prova do NFR-02: 50 req/s por 60 s no endpoint de saldo. Falha se a taxa de suce
 ```bash
 dotnet test
 ```
-236 testes, sem precisar de Docker. Requer o SDK do .NET 10.
+251 testes, sem precisar de Docker. Requer o SDK do .NET 10.
 
 ## Página de demonstração
 
@@ -88,7 +88,9 @@ O que dá para ver:
 | **Rate limit e cache** | A rajada de consultas mostra o corte na capacidade configurada e o `Retry-After` do `429`; o `updatedAt` congelado por até 5 s expõe o custo da leitura O(1) |
 | **Rastreabilidade** | Cada requisição vira uma linha no console, com o correlation ecoado, “copiar como curl” e o comando de `grep` que encontra o mesmo id nos logs dos **dois** serviços |
 
-O painel do desenvolvedor controla o header forjado, correlation, payload cru, intervalos de polling e endereços; o roteiro de cenários embutido diz o que disparar e o que esperar de cada um. No topo da página, um contador mostra a chave derivada do último lançamento e quanto ainda falta para a janela dela fechar.
+O painel do desenvolvedor abre pela lateral na **engrenagem do topo** e controla o header forjado, correlation, payload cru, intervalos de polling e endereços; o roteiro de cenários embutido diz o que disparar e o que esperar de cada um. No topo da página, um contador mostra a chave derivada do último lançamento e quanto ainda falta para a janela dela fechar. A lista de lançamentos do dia vem do mais recente para o mais antigo, com rolagem própria e cabeçalho fixo.
+
+O mesmo painel tem um **zerar tudo**, com confirmação em dois cliques: cada API expõe `POST /api/dev/reset`, e cada uma limpa **só o próprio schema** — nenhum serviço alcança o schema do outro. Apaga todos os lançamentos e todos os saldos consolidados, de qualquer data; o plano de contas do ledger e o histórico de migrations ficam de pé. A rota é registrada **apenas em `Development`**, pelo mesmo gate do CORS: fora dele ela não existe, e a requisição responde `404`. O store de idempotência em memória não é zerado — a janela aberta fecha sozinha em até 30 s.
 
 > O CORS que permite essas chamadas é registrado **apenas em `Development`** — fora dele, nenhuma política existe nas APIs. A página é auxílio de demonstração: a prova formal dos NFRs continua sendo o k6, os scripts e a suíte de testes.
 
