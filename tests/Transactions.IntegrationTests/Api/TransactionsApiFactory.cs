@@ -28,6 +28,10 @@ internal sealed class TransactionsApiFactory : WebApplicationFactory<Program>
 
     public IReadOnlyList<TransactionRegistered> PublishedEvents => _publisher.Published;
 
+    public void PublishingFails() => _publisher.Refuse();
+
+    public void PublishingRecovers() => _publisher.Accept();
+
     public HttpClient CreateApiClient()
     {
         var client = CreateClient();

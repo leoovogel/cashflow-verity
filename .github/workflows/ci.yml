@@ -10,6 +10,22 @@ jobs:
   build:
     name: Build e testes
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17.7-alpine
+        env:
+          POSTGRES_USER: cashflow
+          POSTGRES_PASSWORD: cashflow
+          POSTGRES_DB: cashflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cashflow -d cashflow"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -26,4 +42,6 @@ jobs:
         run: dotnet build --no-restore --configuration Release
 
       - name: Testar
+        env:
+          ConnectionStrings__Consolidation: "Host=localhost;Port=5432;Database=cashflow;Username=cashflow;Password=cashflow"
         run: dotnet test --no-build --configuration Release --verbosity minimal

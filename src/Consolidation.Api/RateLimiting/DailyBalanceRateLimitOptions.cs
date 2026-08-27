@@ -6,7 +6,7 @@ public sealed class DailyBalanceRateLimitOptions
 
     public const string PolicyName = "daily-balance";
 
-    public int PermitLimit { get; init; } = 100;
+    public int PermitLimit { get; init; } = 500;
 
     public TimeSpan Window { get; init; } = TimeSpan.FromSeconds(1);
 

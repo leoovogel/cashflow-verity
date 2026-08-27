@@ -30,7 +30,7 @@ public class QueryTuningConfigurationTests
     {
         var options = DailyBalanceRateLimitOptions.From(MinimalConfiguration());
 
-        options.PermitLimit.ShouldBe(100);
+        options.PermitLimit.ShouldBe(500);
         options.Window.ShouldBe(TimeSpan.FromSeconds(1));
     }
 
