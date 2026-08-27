@@ -47,6 +47,7 @@ else
     CORRELATION_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 fi
 
+RUN_TAG="${CORRELATION_ID:0:8}"
 SERVICE_IS_DOWN=0
 
 fail() {
@@ -138,7 +139,7 @@ for ((launch = 1; launch <= LAUNCHES; launch++)); do
         -X POST "$TRANSACTIONS_URL/api/transactions" \
         -H 'Content-Type: application/json' \
         -H "X-Correlation-Id: $CORRELATION_ID" \
-        -d "{\"type\":\"Credit\",\"amount\":$AMOUNT,\"date\":\"$ACCOUNTING_DAY\",\"description\":\"Lançamento $launch durante a queda\"}")"
+        -d "{\"type\":\"Credit\",\"amount\":$AMOUNT,\"date\":\"$ACCOUNTING_DAY\",\"description\":\"Lançamento $launch durante a queda ($RUN_TAG)\"}")"
 
     [[ "$HTTP_CODE" == "201" ]] \
         || fail "O lançamento $launch respondeu $HTTP_CODE com a consolidação fora; o NFR-01 exige 201."

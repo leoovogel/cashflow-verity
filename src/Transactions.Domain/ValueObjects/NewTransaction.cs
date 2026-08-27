@@ -7,5 +7,4 @@ public sealed record NewTransaction(
     Money Amount,
     string Description,
     DateOnly? Date,
-    string? IdempotencyKey,
     Guid CorrelationId);

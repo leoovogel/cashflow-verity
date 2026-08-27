@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Transactions.Application.Ports;
 using Transactions.Infrastructure.Diagnostics;
+using Transactions.Infrastructure.Idempotency;
 using Transactions.Infrastructure.Messaging;
 using Transactions.Infrastructure.Persistence;
 using Transactions.Infrastructure.Repositories;
@@ -24,6 +25,15 @@ public static class DependencyInjection
                 npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, LedgerDbContext.Schema)));
 
         services.AddScoped<ITransactionRepository, TransactionRepository>();
+
+        services.AddOptions<IdempotencyOptions>()
+            .Bind(configuration.GetSection(IdempotencyOptions.SectionName))
+            .Validate(
+                options => options.Window > TimeSpan.Zero,
+                "A janela de idempotência não pode ser zero ou negativa. Ajuste Idempotency__Window (veja .env.example).")
+            .ValidateOnStart();
+
+        services.AddSingleton<IIdempotencyKeyStore, MemoryIdempotencyKeyStore>();
 
         services.AddOptions<RabbitMqOptions>()
             .Bind(configuration.GetSection(RabbitMqOptions.SectionName))

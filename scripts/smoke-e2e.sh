@@ -69,7 +69,7 @@ HTTP_CODE="$(curl -s -o /dev/null -D "$HEADERS" -w '%{http_code}' \
     -X POST "$TRANSACTIONS_URL/api/transactions" \
     -H 'Content-Type: application/json' \
     -H "X-Correlation-Id: $CORRELATION_ID" \
-    -d "{\"type\":\"Credit\",\"amount\":$AMOUNT,\"date\":\"$ACCOUNTING_DAY\",\"description\":\"Smoke de ponta a ponta\"}")"
+    -d "{\"type\":\"Credit\",\"amount\":$AMOUNT,\"date\":\"$ACCOUNTING_DAY\",\"description\":\"Smoke de ponta a ponta (${CORRELATION_ID:0:8})\"}")"
 
 [[ "$HTTP_CODE" == "201" ]] || fail "POST /api/transactions respondeu $HTTP_CODE; esperado 201."
 

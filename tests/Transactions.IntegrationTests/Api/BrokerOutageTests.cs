@@ -54,17 +54,19 @@ public class BrokerOutageTests : IDisposable
     }
 
     [Fact]
-    public async Task Idempotency_key_used_during_the_outage_still_replays_the_original_transaction()
+    public async Task Repeated_payload_during_the_outage_still_replays_the_original_transaction()
     {
-        var first = await PostWithIdempotencyKeyAsync("key-during-outage");
+        var first = await _client.PostAsJsonAsync("/api/transactions", Sale());
         var original = await first.Content.ReadFromJsonAsync<JsonElement>();
 
-        var replay = await PostWithIdempotencyKeyAsync("key-during-outage");
+        var replay = await _client.PostAsJsonAsync("/api/transactions", Sale());
 
         replay.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var replayed = await replay.Content.ReadFromJsonAsync<JsonElement>();
         replayed.GetProperty("id").GetGuid().ShouldBe(original.GetProperty("id").GetGuid());
+        replay.Headers.GetValues("Idempotency-Key").Single()
+            .ShouldBe(first.Headers.GetValues("Idempotency-Key").Single());
     }
 
     [Fact]
@@ -86,17 +88,6 @@ public class BrokerOutageTests : IDisposable
 
         var published = _factory.PublishedEvents.ShouldHaveSingleItem();
         published.Amount.ShouldBe(42.50m);
-    }
-
-    private Task<HttpResponseMessage> PostWithIdempotencyKeyAsync(string idempotencyKey)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/transactions")
-        {
-            Content = JsonContent.Create(Sale())
-        };
-        request.Headers.Add("Idempotency-Key", idempotencyKey);
-
-        return _client.SendAsync(request);
     }
 
     private static object Sale(decimal amount = 150.00m) =>

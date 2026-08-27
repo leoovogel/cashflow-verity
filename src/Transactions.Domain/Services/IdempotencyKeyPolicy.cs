@@ -1,4 +1,5 @@
-using Transactions.Domain.Exceptions;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Transactions.Domain.Services;
 
@@ -6,17 +7,25 @@ public static class IdempotencyKeyPolicy
 {
     public const int MaxLength = 64;
 
-    public static string? Normalize(string? idempotencyKey)
+    public static string Derive(string fingerprint, DateTimeOffset issuedAt)
     {
-        var normalized = idempotencyKey?.Trim();
+        ArgumentException.ThrowIfNullOrWhiteSpace(fingerprint);
 
-        if (string.IsNullOrEmpty(normalized))
-        {
-            return null;
-        }
+        var seed = $"{fingerprint}|{issuedAt.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture)}";
+
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(seed)));
+    }
+
+    public static string Ensure(string idempotencyKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(idempotencyKey);
+
+        var normalized = idempotencyKey.Trim();
 
         return normalized.Length > MaxLength
-            ? throw new DomainException($"A Idempotency-Key deve ter no máximo {MaxLength} caracteres.")
+            ? throw new ArgumentException(
+                $"A Idempotency-Key derivada no servidor deve ter no máximo {MaxLength} caracteres.",
+                nameof(idempotencyKey))
             : normalized;
     }
 }

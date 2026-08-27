@@ -15,7 +15,6 @@ public class TransactionTests
         Money.From(150.00m),
         "Counter sale",
         Date: null,
-        IdempotencyKey: null,
         CorrelationId: Guid.NewGuid());
 
     [Fact]
@@ -148,25 +147,76 @@ public class TransactionTests
     }
 
     [Fact]
+    public void Registered_transaction_starts_without_an_idempotency_key()
+    {
+        Transaction.Register(Sale, Clock).IdempotencyKey.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Stamped_idempotency_key_is_preserved()
+    {
+        var transaction = Transaction.Register(Sale, Clock);
+
+        transaction.StampIdempotencyKey(" key-123 ");
+
+        transaction.IdempotencyKey.ShouldBe("key-123");
+    }
+
+    [Fact]
     public void Idempotency_key_above_the_limit_is_rejected()
     {
-        var key = new string('k', 65);
+        var transaction = Transaction.Register(Sale, Clock);
 
-        Should.Throw<DomainException>(() => Transaction.Register(Sale with { IdempotencyKey = key }, Clock));
+        Should.Throw<ArgumentException>(() => transaction.StampIdempotencyKey(new string('k', 65)));
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public void Blank_idempotency_key_counts_as_no_key(string key)
+    public void Blank_idempotency_key_is_rejected(string key)
     {
-        Transaction.Register(Sale with { IdempotencyKey = key }, Clock).IdempotencyKey.ShouldBeNull();
+        var transaction = Transaction.Register(Sale, Clock);
+
+        Should.Throw<ArgumentException>(() => transaction.StampIdempotencyKey(key));
     }
 
     [Fact]
-    public void Provided_idempotency_key_is_preserved()
+    public void Idempotency_key_cannot_be_stamped_twice()
     {
-        Transaction.Register(Sale with { IdempotencyKey = " key-123 " }, Clock).IdempotencyKey.ShouldBe("key-123");
+        var transaction = Transaction.Register(Sale, Clock);
+        transaction.StampIdempotencyKey("key-123");
+
+        Should.Throw<InvalidOperationException>(() => transaction.StampIdempotencyKey("key-456"));
+    }
+
+    [Fact]
+    public void Fingerprint_covers_the_canonical_form_the_ledger_persists()
+    {
+        var spaced = Transaction.Register(Sale with { Description = "  Counter sale  " }, Clock);
+        var plain = Transaction.Register(Sale with { Date = MerchantDay }, Clock);
+
+        spaced.Fingerprint().ShouldBe(plain.Fingerprint());
+    }
+
+    [Fact]
+    public void Fingerprint_changes_when_the_economic_content_changes()
+    {
+        var sale = Transaction.Register(Sale, Clock);
+
+        Transaction.Register(Sale with { Amount = Money.From(150.01m) }, Clock).Fingerprint().ShouldNotBe(sale.Fingerprint());
+        Transaction.Register(Sale with { Type = TransactionType.Debit }, Clock).Fingerprint().ShouldNotBe(sale.Fingerprint());
+        Transaction.Register(Sale with { Description = "Other sale" }, Clock).Fingerprint().ShouldNotBe(sale.Fingerprint());
+        Transaction.Register(Sale with { Date = MerchantDay.AddDays(-1) }, Clock).Fingerprint().ShouldNotBe(sale.Fingerprint());
+    }
+
+    [Fact]
+    public void Fingerprint_ignores_what_the_caller_cannot_be_charged_for()
+    {
+        var sale = Transaction.Register(Sale with { CorrelationId = Guid.NewGuid() }, Clock);
+        var twin = Transaction.Register(Sale with { CorrelationId = Guid.NewGuid() }, Clock);
+
+        twin.Fingerprint().ShouldBe(sale.Fingerprint());
+        twin.Id.ShouldNotBe(sale.Id);
     }
 
     [Fact]

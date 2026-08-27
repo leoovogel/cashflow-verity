@@ -51,6 +51,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Ledger: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-cashflow};Username=${POSTGRES_USER:-cashflow};Password=${POSTGRES_PASSWORD:-cashflow};Maximum Pool Size=30"
       RabbitMq__Uri: "amqp://${RABBITMQ_USER:-cashflow}:${RABBITMQ_PASSWORD:-cashflow}@rabbitmq:5672/"
+      Idempotency__Window: "${IDEMPOTENCY_WINDOW:-00:00:30}"
     ports:
       - "${TRANSACTIONS_API_PORT:-5001}:8080"
     depends_on:

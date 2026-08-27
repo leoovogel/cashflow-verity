@@ -7,5 +7,4 @@ public sealed record RegisterTransactionCommand(
     decimal Amount,
     string Description,
     DateOnly? Date,
-    string? IdempotencyKey,
     Guid CorrelationId);

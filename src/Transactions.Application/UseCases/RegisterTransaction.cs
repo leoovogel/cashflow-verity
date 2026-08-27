@@ -4,40 +4,41 @@ using Transactions.Application.Dtos;
 using Transactions.Application.Exceptions;
 using Transactions.Application.Ports;
 using Transactions.Domain.Entities;
-using Transactions.Domain.Services;
 using Transactions.Domain.ValueObjects;
 
 namespace Transactions.Application.UseCases;
 
 public sealed class RegisterTransaction(
     ITransactionRepository repository,
+    IIdempotencyKeyStore idempotencyKeys,
     IEventPublisher publisher,
     TimeProvider clock,
     ILogger<RegisterTransaction> logger)
 {
     public async Task<RegisterTransactionResult> ExecuteAsync(RegisterTransactionCommand command, CancellationToken cancellationToken)
     {
-        var idempotencyKey = IdempotencyKeyPolicy.Normalize(command.IdempotencyKey);
-
-        if (idempotencyKey is not null)
-        {
-            var original = await repository.FindByIdempotencyKeyAsync(idempotencyKey, cancellationToken);
-
-            if (original is not null)
-            {
-                return Replay(original);
-            }
-        }
-
         var transaction = Transaction.Register(
             new NewTransaction(
                 command.Type,
                 Money.From(command.Amount),
                 command.Description,
                 command.Date,
-                idempotencyKey,
                 command.CorrelationId),
             clock);
+
+        var lease = await idempotencyKeys.ResolveAsync(transaction.Fingerprint(), cancellationToken);
+        transaction.StampIdempotencyKey(lease.Key);
+
+        var original = await repository.FindByIdempotencyKeyAsync(lease.Key, cancellationToken);
+
+        if (original is not null)
+        {
+            logger.LogInformation(
+                "Payload repetido dentro da janela de idempotência: o lançamento {TransactionId} é devolvido em vez de duplicado",
+                original.Id);
+
+            return Replay(original, lease);
+        }
 
         try
         {
@@ -45,7 +46,7 @@ public sealed class RegisterTransaction(
         }
         catch (DuplicateIdempotencyKeyException)
         {
-            var winner = await repository.FindByIdempotencyKeyAsync(idempotencyKey!, cancellationToken);
+            var winner = await repository.FindByIdempotencyKeyAsync(lease.Key, cancellationToken);
 
             if (winner is null)
             {
@@ -56,16 +57,16 @@ public sealed class RegisterTransaction(
                 "Corrida de Idempotency-Key resolvida: o lançamento {TransactionId} venceu e a réplica devolve o recurso original",
                 winner.Id);
 
-            return Replay(winner);
+            return Replay(winner, lease);
         }
 
         await PublishAsync(transaction, cancellationToken);
 
-        return new RegisterTransactionResult(TransactionDto.From(transaction), Replayed: false);
+        return new RegisterTransactionResult(TransactionDto.From(transaction), Replayed: false, lease);
     }
 
-    private static RegisterTransactionResult Replay(Transaction original) =>
-        new(TransactionDto.From(original), Replayed: true);
+    private static RegisterTransactionResult Replay(Transaction original, IdempotencyKeyLease lease) =>
+        new(TransactionDto.From(original), Replayed: true, lease);
 
     private async Task PublishAsync(Transaction transaction, CancellationToken cancellationToken)
     {

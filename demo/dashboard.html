@@ -346,6 +346,9 @@ footer {
     <span class="signal" id="signal-queue" title="Profundidade da fila (ready + unacked); a estatística do RabbitMQ tem 1–2 s de atraso">
       Fila <code>transactions.registered</code>: <b id="queue-depth">—</b> <small id="queue-peak">pico —</small>
     </span>
+    <span class="signal" id="signal-idempotency" title="Chave de idempotência derivada do payload pela Transactions API">
+      Idempotência: <b id="idempotency-key-value">—</b> <small id="idempotency-window"></small>
+    </span>
     <span class="signal" id="signal-convergence" title="Tempo entre o 201 e o saldo do dia refletir o valor esperado">
       Convergência: <b id="convergence-value">—</b> <small id="convergence-note"></small>
     </span>
@@ -379,7 +382,8 @@ footer {
     </form>
     <p class="hint">
       O formulário é permissivo de propósito: valor é texto livre e nada é bloqueado aqui.
-      Quem valida é o backend — é isso que a demo quer mostrar.
+      Quem valida é o backend — é isso que a demo quer mostrar. Repetir o <b>mesmo lançamento</b>
+      dentro da janela de idempotência devolve <code>200</code> com o original em vez de duplicar.
     </p>
     <div class="feedback" id="form-feedback"></div>
   </section>
@@ -438,16 +442,20 @@ footer {
   <div class="drawer-body dev-grid">
     <fieldset>
       <legend>Idempotency-Key</legend>
-      <div class="choice">
-        <label><input type="radio" name="idempotency" value="auto" checked> automática</label>
-        <label><input type="radio" name="idempotency" value="fixed"> fixa</label>
-        <label><input type="radio" name="idempotency" value="none"> sem chave</label>
+      <p class="hint">
+        A chave é <b>derivada do payload no servidor</b> — SHA-256 de tipo, valor, data e descrição, mais o instante
+        em que a janela abriu. O navegador não escolhe nem envia chave: ela chega de volta no header
+        <code>Idempotency-Key</code> da resposta, com a validade em <code>Idempotency-Expires-At</code>.
+      </p>
+      <div class="inline-toggle">
+        <input type="checkbox" id="forge-key">
+        <span>enviar um Idempotency-Key forjado</span>
       </div>
       <div class="row">
-        <input type="text" id="idempotency-key" spellcheck="false">
-        <button type="button" id="new-key">gerar</button>
+        <input type="text" id="forged-key" spellcheck="false">
       </div>
-      <p class="hint">Automática: uma UUID nova por envio. Fixa: a mesma em todos — é o modo dos cenários A2 e A3.</p>
+      <p class="hint">O header enviado pelo cliente é ignorado pela API — é o cenário A5.</p>
+      <div class="result" id="derived-key"></div>
     </fieldset>
 
     <fieldset>
@@ -469,7 +477,7 @@ footer {
         <input type="number" id="parallel-count" min="2" max="50" value="5">
         <button type="button" id="send-parallel">disparar</button>
       </div>
-      <p class="hint">Os N envios compartilham a mesma chave (uma nova, se o modo for automático). Sem chave, cada um vira um lançamento.</p>
+      <p class="hint">Os N envios levam o mesmo payload e, por isso, a mesma chave derivada: 1× <code>201</code> e o resto <code>200</code>.</p>
       <div class="result" id="parallel-result"></div>
     </fieldset>
 
@@ -546,13 +554,15 @@ footer {
 <details class="drawer scenarios" id="scenarios">
   <summary>Roteiro de cenários <small>— o que disparar, o que o backend responde e o que isso prova</small></summary>
   <div class="drawer-body">
-    <h3>A — Idempotência de escrita</h3>
+    <h3>A — Idempotência de escrita (chave derivada no servidor)</h3>
     <table>
       <tbody>
-        <tr><td>A1</td><td>Modo <b>sem chave</b>, clicar em Registrar 2× rápido</td><td>2× <code>201</code>, duas linhas, saldo conta 2× — o problema que a chave existe para resolver</td></tr>
-        <tr><td>A2</td><td>Modo <b>fixa</b>, clicar 2×</td><td>1º <code>201</code>, depois <code>200</code> com o recurso original; uma linha só</td></tr>
-        <tr><td>A3</td><td>Modo <b>fixa</b> + envio N× em paralelo</td><td>1× <code>201</code> + (N−1)× <code>200</code>, uma linha só — idempotência sob concorrência real</td></tr>
-        <tr><td>A4</td><td>Chave fixa com 65+ caracteres</td><td><code>400</code> “A Idempotency-Key deve ter no máximo 64 caracteres.”</td></tr>
+        <tr><td>A1</td><td>Clicar em Registrar 2× rápido</td><td>1º <code>201</code>, depois <code>200</code> com o recurso original; uma linha só — a proteção vale sem o cliente pedir nada</td></tr>
+        <tr><td>A2</td><td>Envio N× em paralelo do mesmo payload</td><td>1× <code>201</code> + (N−1)× <code>200</code>, uma linha só — idempotência sob concorrência real</td></tr>
+        <tr><td>A3</td><td>Mudar o valor ou a descrição e registrar</td><td><code>201</code> novo: payload diferente ⇒ chave diferente ⇒ lançamento legítimo, na hora</td></tr>
+        <tr><td>A4</td><td>Repetir o mesmo payload depois que a janela fechar (contador no topo)</td><td><code>201</code> novo: passada a janela, a repetição volta a ser uma venda de verdade</td></tr>
+        <tr><td>A5</td><td>Marcar <b>enviar um Idempotency-Key forjado</b> e registrar</td><td>Chip <b>forjada ignorada</b>: o <code>Idempotency-Key</code> da resposta é o derivado, não o enviado</td></tr>
+        <tr><td>A6</td><td>Copiar a chave de um lançamento para o campo forjado, mudar o valor e registrar</td><td><code>201</code> com o valor novo: a chave interceptada não sequestra nem sobrescreve o recurso de outro payload</td></tr>
       </tbody>
     </table>
 
@@ -630,8 +640,8 @@ const DEFAULTS = {
   managementUrl: 'http://localhost:15672',
   managementUser: 'cashflow',
   managementPassword: 'cashflow',
-  idempotencyMode: 'auto',
-  idempotencyKey: '',
+  forgeKey: false,
+  forgedKey: 'chave-forjada-pelo-cliente',
   correlationMode: 'auto',
   correlationId: '',
   parallelCount: 5,
@@ -663,6 +673,8 @@ let expected = null;
 let pendingSince = null;
 let lastConvergenceMs = null;
 let lastCorrelationSent = null;
+let lastDerivedKey = null;
+let lastKeyExpiresAt = null;
 let brokerFromHealth = null;
 let burst429Logged = false;
 const timers = {};
@@ -708,7 +720,6 @@ function loadConfig() {
   } catch (error) {
     config = { ...DEFAULTS };
   }
-  if (!config.idempotencyKey) config.idempotencyKey = uuid();
   if (!config.correlationId) config.correlationId = uuid();
 }
 
@@ -732,6 +743,8 @@ async function http(options) {
     entry.latency = Math.round(performance.now() - started);
     entry.responseHeaders = {
       'X-Correlation-Id': response.headers.get('X-Correlation-Id'),
+      'Idempotency-Key': response.headers.get('Idempotency-Key'),
+      'Idempotency-Expires-At': response.headers.get('Idempotency-Expires-At'),
       'Location': response.headers.get('Location'),
       'Retry-After': response.headers.get('Retry-After'),
       'Content-Type': response.headers.get('Content-Type')
@@ -798,8 +811,14 @@ function renderEntry(entry) {
     node('span', 'latency', `${entry.latency} ms`)
   );
 
-  const sentKey = entry.requestHeaders['Idempotency-Key'];
-  if (sentKey) summary.append(node('span', 'chip', `key ${short(sentKey)}`));
+  const derivedKey = entry.responseHeaders && entry.responseHeaders['Idempotency-Key'];
+  if (derivedKey) summary.append(node('span', 'chip', `key ${short(derivedKey)}`));
+
+  const forgedKey = entry.requestHeaders['Idempotency-Key'];
+  if (forgedKey) {
+    const ignored = !derivedKey || derivedKey !== forgedKey;
+    summary.append(node('span', `chip ${ignored ? 'echo-ok' : 'echo-bad'}`, ignored ? 'forjada ignorada' : 'forjada aceita'));
+  }
 
   const sentCorrelation = entry.requestHeaders['X-Correlation-Id'];
   if (sentCorrelation) summary.append(node('span', 'chip', `corr ${short(sentCorrelation)}`));
@@ -905,9 +924,33 @@ function syncRawPayload(force = false) {
   el('raw-payload').value = formPayload();
 }
 
-function nextIdempotencyKey() {
-  if (config.idempotencyMode === 'none') return null;
-  return config.idempotencyMode === 'fixed' ? config.idempotencyKey : uuid();
+function forgedIdempotencyKey() {
+  const forged = String(config.forgedKey || '').trim();
+  return config.forgeKey && forged ? forged : null;
+}
+
+function renderIdempotency() {
+  const value = el('idempotency-key-value');
+  const window = el('idempotency-window');
+  const panel = el('derived-key');
+
+  if (!lastDerivedKey) {
+    value.textContent = '—';
+    window.textContent = '';
+    panel.textContent = '';
+    return;
+  }
+
+  const remaining = lastKeyExpiresAt === null ? null : lastKeyExpiresAt - Date.now();
+  const open = remaining !== null && remaining > 0;
+
+  value.textContent = short(lastDerivedKey);
+  el('signal-idempotency').title = `Chave derivada pela API: ${lastDerivedKey}`;
+  el('signal-idempotency').classList.toggle('alert', remaining !== null && !open);
+  window.textContent = remaining === null ? '' : (open ? `janela ${seconds(remaining)}` : 'janela fechada');
+  panel.textContent = `${lastDerivedKey}\n${open
+    ? `janela aberta por mais ${seconds(remaining)} — repetir este payload agora devolve 200`
+    : 'janela fechada — repetir este payload agora cria um lançamento novo'}`;
 }
 
 function nextCorrelationId() {
@@ -944,9 +987,10 @@ function problemMessages(result) {
   return messages;
 }
 
-async function registerTransaction(payloadText, key, quiet = false) {
+async function registerTransaction(payloadText, quiet = false) {
   const headers = { 'Content-Type': 'application/json' };
-  if (key) headers['Idempotency-Key'] = key;
+  const forged = forgedIdempotencyKey();
+  if (forged) headers['Idempotency-Key'] = forged;
 
   const correlation = nextCorrelationId();
   headers['X-Correlation-Id'] = correlation;
@@ -959,6 +1003,15 @@ async function registerTransaction(payloadText, key, quiet = false) {
     body: payloadText
   });
 
+  const derived = result.headers['Idempotency-Key'];
+  if (derived) {
+    lastDerivedKey = derived;
+    const expires = result.headers['Idempotency-Expires-At'];
+    const parsed = expires ? Date.parse(expires) : NaN;
+    lastKeyExpiresAt = Number.isNaN(parsed) ? null : parsed;
+    renderIdempotency();
+  }
+
   if (result.status === 201 && result.json) {
     const note = accountForConvergence(result.json);
     if (!quiet) {
@@ -970,8 +1023,9 @@ async function registerTransaction(payloadText, key, quiet = false) {
     }
   } else if (result.status === 200 && result.json) {
     if (!quiet) {
-      showFeedback('info', `200 OK — replay: a chave já tinha sido usada e a API devolveu o lançamento original (id ${short(result.json.id)})`,
-        ['O saldo não conta de novo: é o mesmo lançamento.']);
+      showFeedback('info', `200 OK — replay: este payload já tinha sido registrado dentro da janela e a API devolveu o lançamento original (id ${short(result.json.id)})`,
+        ['A chave é do servidor, não do navegador: o saldo não conta de novo.',
+         'Para lançar de novo agora, mude o payload; ou espere a janela fechar.']);
     }
   } else if (!quiet) {
     const title = result.status === 0
@@ -1223,16 +1277,13 @@ async function refreshQueue() {
 
 async function sendParallel() {
   const count = clamp(config.parallelCount, 2, 50);
-  const key = config.idempotencyMode === 'none'
-    ? null
-    : (config.idempotencyMode === 'fixed' ? config.idempotencyKey : uuid());
   const payload = formPayload();
   const button = el('send-parallel');
 
   button.disabled = true;
   el('parallel-result').textContent = `disparando ${count} POSTs…`;
 
-  const results = await Promise.all(Array.from({ length: count }, () => registerTransaction(payload, key, true)));
+  const results = await Promise.all(Array.from({ length: count }, () => registerTransaction(payload, true)));
 
   const tally = new Map();
   for (const result of results) {
@@ -1241,7 +1292,7 @@ async function sendParallel() {
   }
 
   const summary = [...tally.entries()].sort().map(([status, times]) => `${times}× ${status}`).join(' · ');
-  el('parallel-result').textContent = `${count} envios ${key ? `com a chave ${short(key)}` : 'sem chave'} → ${summary}`;
+  el('parallel-result').textContent = `${count} envios do mesmo payload → ${summary}`;
   button.disabled = false;
 
   await Promise.all([refreshTransactions(), refreshBalance()]);
@@ -1334,7 +1385,7 @@ const TEXT_FIELDS = [
   ['management-url', 'managementUrl', true],
   ['management-user', 'managementUser', false],
   ['management-password', 'managementPassword', false],
-  ['idempotency-key', 'idempotencyKey', false],
+  ['forged-key', 'forgedKey', false],
   ['correlation-id', 'correlationId', false]
 ];
 
@@ -1347,6 +1398,7 @@ const NUMBER_FIELDS = [
 ];
 
 const TOGGLE_FIELDS = [
+  ['forge-key', 'forgeKey'],
   ['poll-balance-on', 'pollBalanceOn'],
   ['poll-health-on', 'pollHealthOn'],
   ['poll-queue-on', 'pollQueueOn'],
@@ -1358,7 +1410,6 @@ function applyConfigToInputs() {
   for (const [id, key] of NUMBER_FIELDS) el(id).value = config[key];
   for (const [id, key] of TOGGLE_FIELDS) el(id).checked = config[key];
 
-  for (const radio of document.querySelectorAll('input[name=idempotency]')) radio.checked = radio.value === config.idempotencyMode;
   for (const radio of document.querySelectorAll('input[name=correlation]')) radio.checked = radio.value === config.correlationMode;
 }
 
@@ -1383,12 +1434,13 @@ function refreshAll() {
 function tick() {
   el('stale-for').textContent = lastChangeAt === null ? '—' : seconds(Date.now() - lastChangeAt);
   if (pendingSince !== null) renderConvergence();
+  if (lastDerivedKey) renderIdempotency();
 }
 
 function bind() {
   el('form-transaction').addEventListener('submit', async event => {
     event.preventDefault();
-    await registerTransaction(formPayload(), nextIdempotencyKey());
+    await registerTransaction(formPayload());
     await Promise.all([refreshTransactions(), refreshBalance()]);
   });
 
@@ -1407,12 +1459,6 @@ function bind() {
 
   el('refresh-all').addEventListener('click', refreshAll);
 
-  el('new-key').addEventListener('click', () => {
-    config.idempotencyKey = uuid();
-    el('idempotency-key').value = config.idempotencyKey;
-    saveConfig();
-  });
-
   el('new-correlation').addEventListener('click', () => {
     config.correlationId = uuid();
     el('correlation-id').value = config.correlationId;
@@ -1426,7 +1472,7 @@ function bind() {
   el('sync-raw').addEventListener('click', () => syncRawPayload(true));
 
   el('send-raw').addEventListener('click', async () => {
-    await registerTransaction(el('raw-payload').value, nextIdempotencyKey());
+    await registerTransaction(el('raw-payload').value);
     await Promise.all([refreshTransactions(), refreshBalance()]);
   });
 
@@ -1468,13 +1514,6 @@ function bind() {
     });
   }
 
-  for (const radio of document.querySelectorAll('input[name=idempotency]')) {
-    radio.addEventListener('change', () => {
-      config.idempotencyMode = radio.value;
-      saveConfig();
-    });
-  }
-
   for (const radio of document.querySelectorAll('input[name=correlation]')) {
     radio.addEventListener('change', () => {
       config.correlationMode = radio.value;
@@ -1484,7 +1523,7 @@ function bind() {
 
   el('restore-defaults').addEventListener('click', () => {
     try { localStorage.removeItem(STORAGE_KEY); } catch (error) { /* nada a limpar */ }
-    config = { ...DEFAULTS, idempotencyKey: uuid(), correlationId: uuid() };
+    config = { ...DEFAULTS, correlationId: uuid() };
     saveConfig();
     applyConfigToInputs();
     schedulePolling();

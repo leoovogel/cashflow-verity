@@ -1,7 +1,9 @@
+using System.Globalization;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Transactions.Api.Dtos;
+using Transactions.Api.Idempotency;
 using Transactions.Api.Middlewares;
 using Transactions.Api.Problems;
 using Transactions.Application.Dtos;
@@ -16,17 +18,21 @@ public sealed class TransactionsController(
     RegisterTransaction registerTransaction,
     ListTransactionsByDate listTransactionsByDate,
     IValidator<CreateTransactionRequest> validator,
-    CorrelationContext correlation) : ControllerBase
+    CorrelationContext correlation,
+    ILogger<TransactionsController> logger) : ControllerBase
 {
     [HttpPost]
     [ProducesResponseType<TransactionResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<TransactionResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Register(
-        CreateTransactionRequest request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Register(CreateTransactionRequest request, CancellationToken cancellationToken)
     {
+        if (Request.Headers.ContainsKey(IdempotencyHeaders.Key))
+        {
+            logger.LogInformation(
+                "Header Idempotency-Key recebido do cliente e ignorado: a chave do lançamento é derivada do payload no servidor");
+        }
+
         var validation = await validator.ValidateAsync(request, cancellationToken);
 
         if (!validation.IsValid)
@@ -40,11 +46,14 @@ public sealed class TransactionsController(
             request.Amount,
             request.Description,
             request.Date,
-            idempotencyKey,
             correlation.Id);
 
         var result = await registerTransaction.ExecuteAsync(command, cancellationToken);
         var response = TransactionResponse.From(result.Transaction);
+
+        Response.Headers[IdempotencyHeaders.Key] = result.Idempotency.Key;
+        Response.Headers[IdempotencyHeaders.ExpiresAt] =
+            result.Idempotency.ExpiresAt.UtcDateTime.ToString(IdempotencyHeaders.ExpiresAtFormat, CultureInfo.InvariantCulture);
 
         return result.Replayed
             ? Ok(response)

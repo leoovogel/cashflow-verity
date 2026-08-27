@@ -17,7 +17,9 @@ public class DevelopmentCorsTests
         policy.AllowAnyOrigin.ShouldBeTrue();
         policy.AllowAnyMethod.ShouldBeTrue();
         policy.AllowAnyHeader.ShouldBeTrue();
-        policy.ExposedHeaders.ShouldBe(["X-Correlation-Id", "Location", "Retry-After"], ignoreOrder: true);
+        policy.ExposedHeaders.ShouldBe(
+            ["X-Correlation-Id", "Idempotency-Key", "Idempotency-Expires-At", "Location", "Retry-After"],
+            ignoreOrder: true);
     }
 
     [Fact]

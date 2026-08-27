@@ -136,14 +136,22 @@ public class TransactionRepositoryTests : IDisposable
         await new TransactionRepository(context).AddAsync(transaction, CancellationToken.None);
     }
 
-    private static Transaction Sale(decimal amount, DateOnly? date = null, string? idempotencyKey = null) =>
-        Transaction.Register(
+    private static Transaction Sale(decimal amount, DateOnly? date = null, string? idempotencyKey = null)
+    {
+        var sale = Transaction.Register(
             new NewTransaction(
                 TransactionType.Credit,
                 Money.From(amount),
                 "Counter sale",
                 date ?? MerchantDay,
-                idempotencyKey,
                 CorrelationId: Guid.NewGuid()),
             Clock);
+
+        if (idempotencyKey is not null)
+        {
+            sale.StampIdempotencyKey(idempotencyKey);
+        }
+
+        return sale;
+    }
 }

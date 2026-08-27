@@ -13,13 +13,12 @@ public sealed class Transaction
 
     private Transaction() => Description = string.Empty;
 
-    private Transaction(TransactionType type, DateOnly date, string description, string? idempotencyKey, Guid correlationId, DateTime createdAt)
+    private Transaction(TransactionType type, DateOnly date, string description, Guid correlationId, DateTime createdAt)
     {
         Id = Guid.CreateVersion7();
         Type = type;
         Date = date;
         Description = description;
-        IdempotencyKey = idempotencyKey;
         CorrelationId = correlationId;
         CreatedAt = createdAt;
     }
@@ -47,12 +46,23 @@ public sealed class Transaction
         var type = ValidateType(newTransaction.Type);
         var date = ResolveDate(newTransaction.Date, clock);
         var description = NormalizeDescription(newTransaction.Description);
-        var idempotencyKey = IdempotencyKeyPolicy.Normalize(newTransaction.IdempotencyKey);
 
-        var transaction = new Transaction(type, date, description, idempotencyKey, newTransaction.CorrelationId, clock.GetUtcNow().UtcDateTime);
+        var transaction = new Transaction(type, date, description, newTransaction.CorrelationId, clock.GetUtcNow().UtcDateTime);
         transaction.PostDoubleEntry(newTransaction.Amount);
 
         return transaction;
+    }
+
+    public string Fingerprint() => TransactionFingerprint.Of(Type, Amount, Description, Date);
+
+    public void StampIdempotencyKey(string idempotencyKey)
+    {
+        if (IdempotencyKey is not null)
+        {
+            throw new InvalidOperationException($"O lançamento {Id} já foi carimbado com uma Idempotency-Key.");
+        }
+
+        IdempotencyKey = IdempotencyKeyPolicy.Ensure(idempotencyKey);
     }
 
     private void PostDoubleEntry(Money amount)

@@ -6,9 +6,11 @@ using Consolidation.Infrastructure.Projections;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Transactions.Application.Dtos;
 using Transactions.Application.UseCases;
 using Transactions.Domain.Enums;
+using Transactions.Infrastructure.Idempotency;
 using Transactions.Infrastructure.Persistence;
 using Transactions.Infrastructure.Repositories;
 
@@ -22,9 +24,12 @@ internal sealed class CashFlowPipeline : IDisposable
     private readonly DbContextOptions<ConsolidationDbContext> _consolidationOptions;
     private readonly FakeClock _clock = new("2026-08-26T02:00:00Z");
     private readonly InMemoryEventQueue _queue = new();
+    private readonly MemoryIdempotencyKeyStore _idempotencyKeys;
 
     public CashFlowPipeline()
     {
+        _idempotencyKeys = new MemoryIdempotencyKeyStore(_clock, Options.Create(new IdempotencyOptions()));
+
         _ledgerConnection.Open();
         _consolidationConnection.Open();
 
@@ -49,12 +54,13 @@ internal sealed class CashFlowPipeline : IDisposable
 
         var register = new RegisterTransaction(
             new TransactionRepository(ledger),
+            _idempotencyKeys,
             _queue,
             _clock,
             NullLogger<RegisterTransaction>.Instance);
 
         await register.ExecuteAsync(
-            new RegisterTransactionCommand(type, amount, $"{type} de {amount}", date, null, Guid.NewGuid()),
+            new RegisterTransactionCommand(type, amount, $"{type} de {amount}", date, Guid.NewGuid()),
             CancellationToken.None);
     }
 

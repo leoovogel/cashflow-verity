@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -9,6 +10,7 @@ namespace Transactions.IntegrationTests.Api;
 public class RegisterTransactionEndpointTests : IDisposable
 {
     private static readonly DateOnly MerchantDay = new(2026, 8, 25);
+    private static readonly TimeSpan Window = TimeSpan.FromSeconds(30);
 
     private readonly TransactionsApiFactory _factory = new();
     private readonly HttpClient _client;
@@ -108,30 +110,116 @@ public class RegisterTransactionEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Repeated_idempotency_key_returns_200_with_the_original_transaction()
+    public async Task Response_carries_the_idempotency_key_the_server_derived()
     {
-        var first = await PostWithIdempotencyKeyAsync("key-1", Sale());
+        var response = await _client.PostAsJsonAsync("/api/transactions", Sale());
+
+        var key = response.Headers.GetValues("Idempotency-Key").Single();
+        key.Length.ShouldBe(64);
+
+        var expiresAt = DateTimeOffset.Parse(
+            response.Headers.GetValues("Idempotency-Expires-At").Single(),
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AdjustToUniversal);
+        expiresAt.ShouldBe(_factory.Clock.GetUtcNow().Add(Window));
+
+        var stored = await _factory.QueryAsync(context => context.Transactions.SingleAsync());
+        stored.IdempotencyKey.ShouldBe(key);
+    }
+
+    [Fact]
+    public async Task Repeated_payload_returns_200_with_the_original_transaction()
+    {
+        var first = await _client.PostAsJsonAsync("/api/transactions", Sale());
         var original = await first.Content.ReadFromJsonAsync<JsonElement>();
 
-        var replay = await PostWithIdempotencyKeyAsync("key-1", Sale(amount: 999.00m, description: "Duplicated attempt"));
+        var replay = await _client.PostAsJsonAsync("/api/transactions", Sale());
 
         first.StatusCode.ShouldBe(HttpStatusCode.Created);
         replay.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var replayed = await replay.Content.ReadFromJsonAsync<JsonElement>();
         replayed.GetProperty("id").GetGuid().ShouldBe(original.GetProperty("id").GetGuid());
-        replayed.GetProperty("amount").GetDecimal().ShouldBe(150.00m);
-        replayed.GetProperty("description").GetString().ShouldBe("Counter sale");
+        replay.Headers.GetValues("Idempotency-Key").Single()
+            .ShouldBe(first.Headers.GetValues("Idempotency-Key").Single());
     }
 
     [Fact]
-    public async Task Repeated_idempotency_key_does_not_create_a_second_transaction()
+    public async Task Repeated_payload_does_not_create_a_second_transaction()
     {
-        await PostWithIdempotencyKeyAsync("key-1", Sale());
-        await PostWithIdempotencyKeyAsync("key-1", Sale(amount: 999.00m));
+        await _client.PostAsJsonAsync("/api/transactions", Sale());
+        await _client.PostAsJsonAsync("/api/transactions", Sale());
 
         var count = await _factory.QueryAsync(context => context.Transactions.CountAsync());
         count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Payload_that_differs_is_registered_right_away()
+    {
+        await _client.PostAsJsonAsync("/api/transactions", Sale());
+        var second = await _client.PostAsJsonAsync("/api/transactions", Sale(amount: 150.01m));
+
+        second.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var count = await _factory.QueryAsync(context => context.Transactions.CountAsync());
+        count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Same_payload_after_the_window_is_registered_as_a_new_transaction()
+    {
+        var first = await _client.PostAsJsonAsync("/api/transactions", Sale());
+
+        _factory.Clock.Advance(Window + TimeSpan.FromSeconds(1));
+
+        var second = await _client.PostAsJsonAsync("/api/transactions", Sale());
+
+        second.StatusCode.ShouldBe(HttpStatusCode.Created);
+        second.Headers.GetValues("Idempotency-Key").Single()
+            .ShouldNotBe(first.Headers.GetValues("Idempotency-Key").Single());
+
+        var count = await _factory.QueryAsync(context => context.Transactions.CountAsync());
+        count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Idempotency_key_sent_by_the_client_is_ignored()
+    {
+        var response = await PostWithForgedIdempotencyKeyAsync("chave-forjada-pelo-cliente", Sale());
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        response.Headers.GetValues("Idempotency-Key").Single().ShouldNotBe("chave-forjada-pelo-cliente");
+
+        var stored = await _factory.QueryAsync(context => context.Transactions.SingleAsync());
+        stored.IdempotencyKey.ShouldNotBe("chave-forjada-pelo-cliente");
+    }
+
+    [Fact]
+    public async Task Forged_keys_cannot_split_a_repeated_payload_into_two_transactions()
+    {
+        await PostWithForgedIdempotencyKeyAsync("chave-a", Sale());
+        var second = await PostWithForgedIdempotencyKeyAsync("chave-b", Sale());
+
+        second.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var count = await _factory.QueryAsync(context => context.Transactions.CountAsync());
+        count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Forged_key_cannot_hijack_the_response_of_another_payload()
+    {
+        var sale = await _client.PostAsJsonAsync("/api/transactions", Sale());
+        var stolenKey = sale.Headers.GetValues("Idempotency-Key").Single();
+
+        var attack = await PostWithForgedIdempotencyKeyAsync(stolenKey, Sale(amount: 999.00m, description: "Ataque"));
+
+        attack.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var attacked = await attack.Content.ReadFromJsonAsync<JsonElement>();
+        attacked.GetProperty("amount").GetDecimal().ShouldBe(999.00m);
+        attack.Headers.GetValues("Idempotency-Key").Single().ShouldNotBe(stolenKey);
     }
 
     [Fact]
@@ -156,10 +244,10 @@ public class RegisterTransactionEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Repeated_idempotency_key_does_not_publish_the_event_a_second_time()
+    public async Task Repeated_payload_does_not_publish_the_event_a_second_time()
     {
-        await PostWithIdempotencyKeyAsync("key-1", Sale());
-        await PostWithIdempotencyKeyAsync("key-1", Sale(amount: 999.00m));
+        await _client.PostAsJsonAsync("/api/transactions", Sale());
+        await _client.PostAsJsonAsync("/api/transactions", Sale());
 
         _factory.PublishedEvents.Count.ShouldBe(1);
     }
@@ -221,7 +309,7 @@ public class RegisterTransactionEndpointTests : IDisposable
         stored.CorrelationId.ShouldBe(correlationId);
     }
 
-    private Task<HttpResponseMessage> PostWithIdempotencyKeyAsync(string idempotencyKey, object payload)
+    private Task<HttpResponseMessage> PostWithForgedIdempotencyKeyAsync(string idempotencyKey, object payload)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/transactions")
         {

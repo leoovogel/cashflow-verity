@@ -46,6 +46,6 @@ public class ListTransactionsByDateTests
 
     private static Transaction TransactionOn(DateOnly date, TransactionType type, decimal amount, string description) =>
         Transaction.Register(
-            new NewTransaction(type, Money.From(amount), description, date, IdempotencyKey: null, CorrelationId: Guid.NewGuid()),
+            new NewTransaction(type, Money.From(amount), description, date, CorrelationId: Guid.NewGuid()),
             Clock);
 }
