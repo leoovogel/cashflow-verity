@@ -1,8 +1,12 @@
 using System.Text.Json.Serialization;
 using FluentValidation;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
+using Serilog;
+using Serilog.Formatting.Compact;
 using Transactions.Api.ExceptionHandlers;
+using Transactions.Api.Diagnostics;
 using Transactions.Api.Middlewares;
 using Transactions.Api.Problems;
 using Transactions.Api.Validators;
@@ -10,6 +14,14 @@ using Transactions.Application;
 using Transactions.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSerilog(
+    (services, logger) => logger
+        .ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .WriteTo.Console(new CompactJsonFormatter()),
+    preserveStaticLogger: true);
 
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -49,7 +61,17 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+
+app.UseSerilogRequestLogging(options =>
+{
+    options.Logger = app.Services.GetRequiredService<Serilog.ILogger>();
+    options.EnrichDiagnosticContext = (diagnostics, context) =>
+        diagnostics.Set(CorrelationContext.LogProperty, context.RequestServices.GetRequiredService<CorrelationContext>().Id);
+});
+
 app.UseExceptionHandler();
+
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthReportWriter.WriteAsync });
 
 app.MapControllers();
 

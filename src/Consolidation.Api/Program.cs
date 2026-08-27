@@ -1,12 +1,24 @@
+using Consolidation.Api.Diagnostics;
 using Consolidation.Api.Middlewares;
 using Consolidation.Api.Problems;
 using Consolidation.Api.RateLimiting;
 using Consolidation.Application;
 using Consolidation.Infrastructure;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
+using Serilog;
+using Serilog.Formatting.Compact;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSerilog(
+    (services, logger) => logger
+        .ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .WriteTo.Console(new CompactJsonFormatter()),
+    preserveStaticLogger: true);
 
 builder.Services.AddControllers();
 
@@ -44,8 +56,18 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+
+app.UseSerilogRequestLogging(options =>
+{
+    options.Logger = app.Services.GetRequiredService<Serilog.ILogger>();
+    options.EnrichDiagnosticContext = (diagnostics, context) =>
+        diagnostics.Set(CorrelationContext.LogProperty, context.RequestServices.GetRequiredService<CorrelationContext>().Id);
+});
+
 app.UseExceptionHandler();
 app.UseRateLimiter();
+
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthReportWriter.WriteAsync });
 
 app.MapControllers();
 

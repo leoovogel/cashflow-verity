@@ -1,5 +1,6 @@
 using Consolidation.Application.Ports;
 using Consolidation.Infrastructure.Caching;
+using Consolidation.Infrastructure.Diagnostics;
 using Consolidation.Infrastructure.Messaging;
 using Consolidation.Infrastructure.Persistence;
 using Consolidation.Infrastructure.Projections;
@@ -7,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Consolidation.Infrastructure;
 
@@ -43,7 +45,12 @@ public static class DependencyInjection
                 "A URI do RabbitMQ não foi configurada. Defina a variável de ambiente RabbitMq__Uri (veja .env.example).")
             .ValidateOnStart();
 
+        services.AddSingleton<ConsumerHealth>();
         services.AddHostedService<TransactionRegisteredConsumer>();
+
+        services.AddHealthChecks()
+            .AddDbContextCheck<ConsolidationDbContext>("postgres")
+            .AddCheck<ConsumerHealthCheck>("rabbitmq", HealthStatus.Unhealthy);
 
         return services;
     }

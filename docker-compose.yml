@@ -39,6 +39,56 @@ services:
       retries: 5
       start_period: 30s
 
+  transactions-api:
+    build:
+      context: .
+      dockerfile: src/Transactions.Api/Dockerfile
+    image: cashflow/transactions-api
+    container_name: cashflow-transactions-api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Ledger: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-cashflow};Username=${POSTGRES_USER:-cashflow};Password=${POSTGRES_PASSWORD:-cashflow}"
+      RabbitMq__Uri: "amqp://${RABBITMQ_USER:-cashflow}:${RABBITMQ_PASSWORD:-cashflow}@rabbitmq:5672/"
+    ports:
+      - "${TRANSACTIONS_API_PORT:-5001}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  consolidation-api:
+    build:
+      context: .
+      dockerfile: src/Consolidation.Api/Dockerfile
+    image: cashflow/consolidation-api
+    container_name: cashflow-consolidation-api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Consolidation: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-cashflow};Username=${POSTGRES_USER:-cashflow};Password=${POSTGRES_PASSWORD:-cashflow}"
+      RabbitMq__Uri: "amqp://${RABBITMQ_USER:-cashflow}:${RABBITMQ_PASSWORD:-cashflow}@rabbitmq:5672/"
+    ports:
+      - "${CONSOLIDATION_API_PORT:-5002}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
 volumes:
   postgres-data:
   rabbitmq-data:

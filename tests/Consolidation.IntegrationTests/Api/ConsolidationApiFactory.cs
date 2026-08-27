@@ -11,6 +11,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Consolidation.IntegrationTests.Logging;
+using Serilog.Core;
 
 namespace Consolidation.IntegrationTests.Api;
 
@@ -19,6 +21,8 @@ internal sealed class ConsolidationApiFactory(int permitLimit = 1_000, int windo
     private static readonly DateTime ConsolidatedAt = new(2026, 8, 26, 2, 0, 0, DateTimeKind.Utc);
 
     private readonly SqliteConnection _connection = new("Filename=:memory:");
+
+    public CollectingSink Logs { get; } = new();
 
     public HttpClient CreateApiClient()
     {
@@ -59,6 +63,8 @@ internal sealed class ConsolidationApiFactory(int permitLimit = 1_000, int windo
             services.AddDbContext<ConsolidationDbContext>(options => options.UseSqlite(_connection));
 
             services.RemoveAll<IHostedService>();
+
+            services.AddSingleton<ILogEventSink>(Logs);
         });
     }
 

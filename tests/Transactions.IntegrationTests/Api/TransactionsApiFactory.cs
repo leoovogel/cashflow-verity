@@ -6,7 +6,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Serilog.Core;
 using Shared.Contracts;
+using Transactions.IntegrationTests.Logging;
 using Transactions.Application.Ports;
 using Transactions.Infrastructure.Persistence;
 
@@ -18,6 +21,10 @@ internal sealed class TransactionsApiFactory : WebApplicationFactory<Program>
     private readonly RecordingEventPublisher _publisher = new();
 
     public FakeClock Clock { get; } = new("2026-08-26T02:00:00Z");
+
+    public ControllableHealthCheck Broker { get; } = new();
+
+    public CollectingSink Logs { get; } = new();
 
     public IReadOnlyList<TransactionRegistered> PublishedEvents => _publisher.Published;
 
@@ -59,6 +66,19 @@ internal sealed class TransactionsApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IEventPublisher>();
             services.AddSingleton<IEventPublisher>(_publisher);
+
+            services.AddSingleton<ILogEventSink>(Logs);
+
+            services.Configure<HealthCheckServiceOptions>(health =>
+            {
+                var broker = health.Registrations.Single(registration => registration.Name == "rabbitmq");
+                health.Registrations.Remove(broker);
+                health.Registrations.Add(new HealthCheckRegistration(
+                    "rabbitmq",
+                    _ => Broker,
+                    HealthStatus.Degraded,
+                    tags: null));
+            });
         });
     }
 

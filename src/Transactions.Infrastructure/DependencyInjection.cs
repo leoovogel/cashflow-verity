@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Transactions.Application.Ports;
+using Transactions.Infrastructure.Diagnostics;
 using Transactions.Infrastructure.Messaging;
 using Transactions.Infrastructure.Persistence;
 using Transactions.Infrastructure.Repositories;
@@ -32,6 +34,10 @@ public static class DependencyInjection
 
         services.AddSingleton<RabbitMqConnection>();
         services.AddSingleton<IEventPublisher, RabbitMqEventPublisher>();
+
+        services.AddHealthChecks()
+            .AddDbContextCheck<LedgerDbContext>("postgres")
+            .AddCheck<RabbitMqHealthCheck>("rabbitmq", HealthStatus.Degraded);
 
         return services;
     }

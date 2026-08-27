@@ -15,7 +15,7 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next, ILogger<Correl
             return Task.CompletedTask;
         });
 
-        using (logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlation.Id }))
+        using (logger.BeginScope(new Dictionary<string, object> { [CorrelationContext.LogProperty] = correlation.Id }))
         {
             await next(context);
         }

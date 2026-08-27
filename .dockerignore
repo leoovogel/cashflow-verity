@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.idea/
+.git/
+.github/
+.config/
+docs/
+tests/
+scripts/
+load-tests/
+.env
+*.md
+docker-compose.yml
+CashFlow.sln

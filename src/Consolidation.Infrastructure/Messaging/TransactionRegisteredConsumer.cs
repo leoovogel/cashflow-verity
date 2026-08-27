@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Consolidation.Application.Exceptions;
 using Consolidation.Application.UseCases;
+using Consolidation.Infrastructure.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -24,6 +25,7 @@ public sealed class TransactionRegisteredConsumer : BackgroundService
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly RabbitMqOptions _options;
+    private readonly ConsumerHealth _health;
     private readonly ILogger<TransactionRegisteredConsumer> _logger;
     private readonly ResiliencePipeline _connectionPipeline;
     private readonly ResiliencePipeline _processingPipeline;
@@ -31,10 +33,12 @@ public sealed class TransactionRegisteredConsumer : BackgroundService
     public TransactionRegisteredConsumer(
         IServiceScopeFactory scopeFactory,
         IOptions<RabbitMqOptions> options,
+        ConsumerHealth health,
         ILogger<TransactionRegisteredConsumer> logger)
     {
         _scopeFactory = scopeFactory;
         _options = options.Value;
+        _health = health;
         _logger = logger;
 
         _connectionPipeline = new ResiliencePipelineBuilder()
@@ -47,6 +51,8 @@ public sealed class TransactionRegisteredConsumer : BackgroundService
                 UseJitter = true,
                 OnRetry = arguments =>
                 {
+                    _health.Disconnected("broker inacessível");
+
                     _logger.LogWarning(
                         "RabbitMQ indisponível para consumo; nova tentativa de conexão em {Delay}",
                         arguments.RetryDelay);
@@ -93,6 +99,8 @@ public sealed class TransactionRegisteredConsumer : BackgroundService
             consumer: consumer,
             cancellationToken: stoppingToken);
 
+        _health.Consuming();
+
         _logger.LogInformation(
             "Consumindo {Queue} com prefetch {Prefetch}",
             EventQueues.TransactionRegistered,
@@ -113,6 +121,20 @@ public sealed class TransactionRegisteredConsumer : BackgroundService
         };
 
         var connection = await factory.CreateConnectionAsync(cancellationToken);
+
+        connection.ConnectionShutdownAsync += (_, shutdown) =>
+        {
+            _health.Disconnected(shutdown.ReplyText);
+
+            return Task.CompletedTask;
+        };
+
+        connection.RecoverySucceededAsync += (_, _) =>
+        {
+            _health.Consuming();
+
+            return Task.CompletedTask;
+        };
 
         _logger.LogInformation(
             "Conexão com o RabbitMQ estabelecida em {Host}:{Port}",
