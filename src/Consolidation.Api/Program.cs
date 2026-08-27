@@ -2,6 +2,7 @@ using Consolidation.Api.Diagnostics;
 using Consolidation.Api.Middlewares;
 using Consolidation.Api.Problems;
 using Consolidation.Api.RateLimiting;
+using Consolidation.Api.Validators;
 using Consolidation.Application;
 using Consolidation.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -20,7 +21,7 @@ builder.Services.AddSerilog(
         .WriteTo.Console(new CompactJsonFormatter()),
     preserveStaticLogger: true);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.ModelBindingMessageProvider.WriteInPortuguese());
 
 builder.Services.Configure<ApiBehaviorOptions>(options =>
     options.InvalidModelStateResponseFactory = context =>
