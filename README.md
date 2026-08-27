@@ -2,7 +2,7 @@
 
 Serviço de controle de lançamentos diários (débitos e créditos) com relatório consolidado de saldo por dia, construído como dois serviços independentes que se comunicam de forma assíncrona.
 
-> **Em construção.** O README definitivo — pré-requisitos, como rodar, arquitetura, decisões técnicas e provas dos requisitos não funcionais — é entregue na fase final do plano. Até lá, o desenho completo da solução está no [PRD.md](PRD.md) e o andamento do trabalho em [`docs/`](docs/).
+> **Em construção.** O README definitivo — pré-requisitos, como rodar, arquitetura com diagramas, decisões técnicas com trade-offs e provas dos requisitos não funcionais — é entregue na fase final do plano.
 
 ## Infraestrutura local
 
@@ -25,6 +25,16 @@ dotnet run --project src/Consolidation.Api   # http://localhost:5002
 ```
 
 As mesmas variáveis (`ConnectionStrings__Ledger`, `ConnectionStrings__Consolidation`, `RabbitMq__Uri`) são lidas pelos comandos do `dotnet ef`. Em `Development` as migrations são aplicadas automaticamente no start.
+
+## Smoke de ponta a ponta
+
+Com a infraestrutura e as duas APIs no ar:
+
+```bash
+./scripts/smoke-e2e.sh
+```
+
+Registra um lançamento e aguarda o saldo do dia refletir o valor na projeção, falhando se não convergir em 15 segundos.
 
 ## Build e testes
 
