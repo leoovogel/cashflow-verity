@@ -1,3 +1,4 @@
+using Consolidation.Api.Cors;
 using Consolidation.Api.Diagnostics;
 using Consolidation.Api.Middlewares;
 using Consolidation.Api.Problems;
@@ -39,6 +40,7 @@ builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiIn
     Description = "Relatório de saldo diário consolidado a partir dos lançamentos registrados."
 }));
 
+builder.Services.AddDevelopmentCors(builder.Environment);
 builder.Services.AddDailyBalanceRateLimiter(builder.Configuration);
 builder.Services.AddScoped<CorrelationContext>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -65,6 +67,7 @@ app.UseSerilogRequestLogging(options =>
         diagnostics.Set(CorrelationContext.LogProperty, context.RequestServices.GetRequiredService<CorrelationContext>().Id);
 });
 
+app.UseDevelopmentCors();
 app.UseExceptionHandler();
 app.UseRateLimiter();
 

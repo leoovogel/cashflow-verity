@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Shared.Contracts;
 using Transactions.Application.Dtos;
+using Transactions.Application.Exceptions;
 using Transactions.Application.Ports;
 using Transactions.Domain.Entities;
 using Transactions.Domain.Services;
@@ -24,7 +25,7 @@ public sealed class RegisterTransaction(
 
             if (original is not null)
             {
-                return new RegisterTransactionResult(TransactionDto.From(original), Replayed: true);
+                return Replay(original);
             }
         }
 
@@ -38,11 +39,33 @@ public sealed class RegisterTransaction(
                 command.CorrelationId),
             clock);
 
-        await repository.AddAsync(transaction, cancellationToken);
+        try
+        {
+            await repository.AddAsync(transaction, cancellationToken);
+        }
+        catch (DuplicateIdempotencyKeyException)
+        {
+            var winner = await repository.FindByIdempotencyKeyAsync(idempotencyKey!, cancellationToken);
+
+            if (winner is null)
+            {
+                throw;
+            }
+
+            logger.LogInformation(
+                "Corrida de Idempotency-Key resolvida: o lançamento {TransactionId} venceu e a réplica devolve o recurso original",
+                winner.Id);
+
+            return Replay(winner);
+        }
+
         await PublishAsync(transaction, cancellationToken);
 
         return new RegisterTransactionResult(TransactionDto.From(transaction), Replayed: false);
     }
+
+    private static RegisterTransactionResult Replay(Transaction original) =>
+        new(TransactionDto.From(original), Replayed: true);
 
     private async Task PublishAsync(Transaction transaction, CancellationToken cancellationToken)
     {

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using Serilog;
 using Serilog.Formatting.Compact;
+using Transactions.Api.Cors;
 using Transactions.Api.ExceptionHandlers;
 using Transactions.Api.Diagnostics;
 using Transactions.Api.Middlewares;
@@ -47,6 +48,7 @@ builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiIn
     Description = "Registro de lançamentos financeiros do lojista sobre um ledger de partidas dobradas."
 }));
 
+builder.Services.AddDevelopmentCors(builder.Environment);
 builder.Services.AddValidatorsFromAssemblyContaining<CreateTransactionRequestValidator>();
 builder.Services.AddScoped<CorrelationContext>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -73,6 +75,7 @@ app.UseSerilogRequestLogging(options =>
         diagnostics.Set(CorrelationContext.LogProperty, context.RequestServices.GetRequiredService<CorrelationContext>().Id);
 });
 
+app.UseDevelopmentCors();
 app.UseExceptionHandler();
 
 app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthReportWriter.WriteAsync });

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute.ExceptionExtensions;
 using Shared.Contracts;
 using Transactions.Application.Dtos;
+using Transactions.Application.Exceptions;
 using Transactions.Application.Ports;
 using Transactions.Application.UseCases;
 using Transactions.Domain.Entities;
@@ -109,6 +110,37 @@ public class RegisterTransactionTests
     }
 
     [Fact]
+    public async Task Losing_the_race_for_an_idempotency_key_returns_the_original()
+    {
+        var original = OriginalSale("key-1");
+        RaceLostAgainst(original);
+
+        var result = await _useCase.ExecuteAsync(Sale with { IdempotencyKey = "key-1" }, CancellationToken.None);
+
+        result.Replayed.ShouldBeTrue();
+        result.Transaction.Id.ShouldBe(original.Id);
+    }
+
+    [Fact]
+    public async Task Losing_the_race_for_an_idempotency_key_does_not_publish_the_event_again()
+    {
+        RaceLostAgainst(OriginalSale("key-1"));
+
+        await _useCase.ExecuteAsync(Sale with { IdempotencyKey = "key-1" }, CancellationToken.None);
+
+        await _publisher.DidNotReceive().PublishAsync(Arg.Any<TransactionRegistered>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Conflict_without_an_original_to_replay_is_not_swallowed()
+    {
+        _repository.AddAsync(Arg.Any<Transaction>(), Arg.Any<CancellationToken>()).Throws(Conflict("key-1"));
+
+        await Should.ThrowAsync<DuplicateIdempotencyKeyException>(() =>
+            _useCase.ExecuteAsync(Sale with { IdempotencyKey = "key-1" }, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Idempotency_key_is_normalized_before_the_lookup()
     {
         await _useCase.ExecuteAsync(Sale with { IdempotencyKey = "  key-1  " }, CancellationToken.None);
@@ -141,6 +173,17 @@ public class RegisterTransactionTests
 
         await _repository.DidNotReceive().AddAsync(Arg.Any<Transaction>(), Arg.Any<CancellationToken>());
     }
+
+    private void RaceLostAgainst(Transaction original)
+    {
+        _repository.FindByIdempotencyKeyAsync("key-1", Arg.Any<CancellationToken>())
+            .Returns((Transaction?)null, original);
+
+        _repository.AddAsync(Arg.Any<Transaction>(), Arg.Any<CancellationToken>()).Throws(Conflict("key-1"));
+    }
+
+    private static DuplicateIdempotencyKeyException Conflict(string idempotencyKey) =>
+        new(idempotencyKey, new InvalidOperationException("23505"));
 
     private static Transaction OriginalSale(string idempotencyKey) =>
         Transaction.Register(

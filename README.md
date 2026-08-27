@@ -5,10 +5,11 @@ Controle de lançamentos diários (entradas e saídas) com relatório consolidad
 | | |
 |---|---|
 | **Stack** | .NET 10 · ASP.NET Core · EF Core 10 · PostgreSQL 17 · RabbitMQ 4 · Docker Compose |
-| **Testes** | 185 testes, `dotnet test` verde sem Docker |
+| **Testes** | 194 testes, `dotnet test` verde sem Docker |
 | **Provas** | NFR-01 por script executável · NFR-02 por k6 (100% de sucesso a 50 req/s) |
+| **Demo** | [`demo/dashboard.html`](demo/dashboard.html) — opera as duas APIs pelo navegador, sem build |
 
-**Índice** — [Subir tudo](#subir-tudo-com-um-comando) · [Roteiro de avaliação](#roteiro-de-avaliação-em-5-minutos) · [API](#contratos-de-api) · [Arquitetura](#arquitetura) · [Núcleo contábil](#o-núcleo-contábil-e-a-inversão-de-terminologia) · [Provas dos NFRs](#provas-dos-requisitos-não-funcionais) · [Decisões](#decisões-técnicas-e-trade-offs) · [Testes](#testes) · [Limitações](#limitações-conhecidas) · [Melhorias futuras](#melhorias-futuras)
+**Índice** — [Subir tudo](#subir-tudo-com-um-comando) · [Roteiro de avaliação](#roteiro-de-avaliação-em-5-minutos) · [Página de demo](#página-de-demonstração) · [API](#contratos-de-api) · [Arquitetura](#arquitetura) · [Núcleo contábil](#o-núcleo-contábil-e-a-inversão-de-terminologia) · [Provas dos NFRs](#provas-dos-requisitos-não-funcionais) · [Decisões](#decisões-técnicas-e-trade-offs) · [Testes](#testes) · [Limitações](#limitações-conhecidas) · [Melhorias futuras](#melhorias-futuras)
 
 ---
 
@@ -61,7 +62,35 @@ Prova do NFR-02: 50 req/s por 60 s no endpoint de saldo. Falha se a taxa de suce
 ```bash
 dotnet test
 ```
-185 testes, sem precisar de Docker. Requer o SDK do .NET 10.
+194 testes, sem precisar de Docker. Requer o SDK do .NET 10.
+
+## Página de demonstração
+
+Um arquivo, sem build e sem dependência externa: [`demo/dashboard.html`](demo/dashboard.html) opera as duas APIs pelo navegador — registra lançamentos, consulta o saldo do dia e torna visível o que normalmente só aparece nos logs.
+
+```bash
+open demo/dashboard.html
+```
+
+Abrir o arquivo direto funciona porque o CORS de desenvolvimento aceita qualquer origem, inclusive a origem `null` do `file://`. Uma única coisa não funciona assim: a **profundidade da fila** — a Management API do RabbitMQ recusa a origem `null`, então a página avisa e deriva o estado do broker do `/health` da Transactions API. Para ver a fila também, sirva a página por http:
+
+```bash
+python3 -m http.server 8080 --directory demo   # http://localhost:8080/dashboard.html
+```
+
+O que dá para ver:
+
+| | |
+|---|---|
+| **Idempotência** | Duplo clique **sem** `Idempotency-Key` cria dois lançamentos; **com** a chave, o segundo volta `200` com o recurso original; e o envio N× em paralelo devolve `1× 201 + (N−1)× 200` — a corrida resolvida pelo índice único |
+| **NFR-01 ao vivo** | Com o comando copiável da página, derrube o Consolidation: os `201` continuam, o badge fica vermelho, a fila sobe e o saldo estagna. Religue e veja a fila drenar e o saldo convergir sozinho |
+| **Contrato de erro** | Valor negativo, valor `abc`, tipo inválido, JSON quebrado, data futura — cada um com o `400` em português que o backend devolve |
+| **Rate limit e cache** | A rajada de consultas mostra o corte na capacidade configurada e o `Retry-After` do `429`; o `updatedAt` congelado por até 5 s expõe o custo da leitura O(1) |
+| **Rastreabilidade** | Cada requisição vira uma linha no console, com o correlation ecoado, “copiar como curl” e o comando de `grep` que encontra o mesmo id nos logs dos **dois** serviços |
+
+O painel do desenvolvedor controla chave, correlation, payload cru, intervalos de polling e endereços; o roteiro de cenários embutido diz o que disparar e o que esperar de cada um.
+
+> O CORS que permite essas chamadas é registrado **apenas em `Development`** — fora dele, nenhuma política existe nas APIs. A página é auxílio de demonstração: a prova formal dos NFRs continua sendo o k6, os scripts e a suíte de testes.
 
 ## Contratos de API
 
@@ -79,7 +108,7 @@ dotnet test
 
 `date` é opcional — omitida, assume o dia corrente em `America/Sao_Paulo`. Data futura é rejeitada; retroativa é aceita.
 
-**Headers:** `Idempotency-Key` (opcional, até 64 caracteres) faz do `POST` uma operação segura para retry — repetir a chave devolve o lançamento original em vez de duplicá-lo. `X-Correlation-Id` (opcional) é gerado quando ausente e **sempre** devolvido na resposta.
+**Headers:** `Idempotency-Key` (opcional, até 64 caracteres) faz do `POST` uma operação segura para retry — repetir a chave devolve o lançamento original em vez de duplicá-lo — inclusive quando as repetições chegam ao mesmo tempo: nessa corrida, o índice único decide o vencedor e os demais recebem o mesmo `200`. `X-Correlation-Id` (opcional) é gerado quando ausente e **sempre** devolvido na resposta.
 
 ### Consolidation API — porta 5002
 
@@ -254,17 +283,17 @@ Os tetos de conexão (`Maximum Pool Size` de 30 e 20) também saíram de mediç�
 dotnet test
 ```
 
-185 testes, organizados por aquilo que provam — nomes descrevem a regra de negócio, não o método sob teste:
+194 testes, organizados por aquilo que provam — nomes descrevem a regra de negócio, não o método sob teste:
 
 | Onde | O que provam |
 |---|---|
 | `Transactions.UnitTests` | Invariantes do domínio: valor > 0, ∑D=∑C, data futura rejeitada, mapeamento lojista→contábil, dia contábil às 23h BRT ≠ dia UTC |
-| `Transactions.IntegrationTests` | Pipeline HTTP real: `201` com partidas balanceadas, `400` ProblemDetails, replay de `Idempotency-Key`, correlação ecoada, e o [isolamento com o broker fora](#nfr-01--o-registro-sobrevive-à-queda-da-consolidação) |
+| `Transactions.IntegrationTests` | Pipeline HTTP real: `201` com partidas balanceadas, `400` ProblemDetails, replay de `Idempotency-Key`, **corrida de chaves iguais em paralelo**, correlação ecoada, e o [isolamento com o broker fora](#nfr-01--o-registro-sobrevive-à-queda-da-consolidação) |
 | `Consolidation.UnitTests` | Aplicação do evento na projeção e a regra "dia sem lançamentos ⇒ zeros" |
 | `Consolidation.IntegrationTests` | Consulta, cache com proteção contra estouro simultâneo, rate limit, health checks e **concorrência real no upsert** |
 | `Consistency.IntegrationTests` | Anti-drift: o saldo recomputado do ledger bate com o incremental da projeção, inclusive sob reentregas e consumo fora de ordem |
 
-**Dois testes exigem PostgreSQL** — os de concorrência no upsert, que o SQLite não consegue reproduzir porque serializa as escritas. Eles se **pulam sozinhos** quando não há banco alcançável, e o `dotnet test` segue verde sem Docker. Para executá-los de verdade, com o compose no ar:
+**Quatro testes exigem PostgreSQL** — os de concorrência real (upsert simultâneo do saldo e corrida de `Idempotency-Key`), que o SQLite não reproduz porque serializa as escritas. Eles se **pulam sozinhos** quando não há banco alcançável, e o `dotnet test` segue verde sem Docker. Para executá-los de verdade, com o compose no ar:
 
 ```bash
 set -a && source .env && set +a && dotnet test
@@ -310,7 +339,7 @@ Os logs saem em JSON estruturado (Serilog), com `CorrelationId` como propriedade
 Registradas porque conhecê-las vale mais do que escondê-las:
 
 1. **Janela de perda entre o commit e a publicação.** Se o broker estiver fora, ou o processo morrer exatamente entre gravar e publicar, o evento daquele lançamento pode nunca chegar à consolidação — o lançamento fica no ledger, mas o saldo não o reflete. Há retry com backoff no publish, mas isso reduz a janela, não a fecha. O **outbox transacional** é a correção definitiva e está entre as melhorias futuras. O ledger continua íntegro: a fonte da verdade nunca perde nada.
-2. **Os testes de integração usam SQLite.** É o que mantém `dotnet test` verde sem Docker, ao custo de duas infidelidades: o provider ignora schemas (a separação `ledger`/`consolidation` só é exercitada contra o PostgreSQL real) e guarda `decimal` como texto. Regras de negócio e contratos são validados ali; concorrência real exige o PostgreSQL, e por isso aqueles dois testes são explicitamente marcados.
+2. **Os testes de integração usam SQLite.** É o que mantém `dotnet test` verde sem Docker, ao custo de duas infidelidades: o provider ignora schemas (a separação `ledger`/`consolidation` só é exercitada contra o PostgreSQL real) e guarda `decimal` como texto. Regras de negócio e contratos são validados ali; concorrência real exige o PostgreSQL, e por isso aqueles quatro testes são explicitamente marcados.
 3. **O transporte RabbitMQ não tem teste automatizado.** A lógica de consumo — dedupe e incremento — vive num handler isolado do transporte e é testada sem Docker; o consumer em si é verificado contra o compose e pela demo de resiliência. Testcontainers fecharia essa lacuna.
 4. **Migrations são aplicadas no start** em `Development`, que é como o compose roda. É conveniente para demonstração e não é prática para produção, onde a migration é um passo de deploy próprio.
 5. **O cache é de processo.** Com múltiplas instâncias do Consolidation, cada uma teria o seu, e a defasagem de leitura seria o TTL de 5 s por instância. Cache distribuído só se justifica quando houver mais de uma.

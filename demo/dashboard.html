@@ -1,0 +1,1517 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluxo de Caixa — demonstração</title>
+<style>
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-alt: #eef0f4;
+  --border: #dfe3ea;
+  --text: #16191f;
+  --muted: #626b7b;
+  --accent: #2f6df6;
+  --ok: #1f9d63;
+  --warn: #b8860b;
+  --bad: #d64545;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115;
+    --surface: #171a21;
+    --surface-alt: #1e222b;
+    --border: #2a2f3a;
+    --text: #e6e9ef;
+    --muted: #97a0b1;
+    --accent: #5b93ff;
+    --ok: #3cc98a;
+    --warn: #e0b13c;
+    --bad: #f0705c;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+h1 { font-size: 1.1rem; margin: 0; }
+h2 { font-size: .95rem; margin: 0 0 .75rem; letter-spacing: .01em; }
+h3 { font-size: .8rem; margin: 0 0 .5rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+code, .mono { font-family: var(--mono); font-size: .85em; }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: .75rem 1.25rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.identity p { margin: .15rem 0 0; color: var(--muted); font-size: .8rem; }
+
+.signals { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; }
+
+.badge, .signal {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .3rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-alt);
+  font-size: .78rem;
+  white-space: nowrap;
+}
+
+.badge::before {
+  content: "";
+  width: .55rem;
+  height: .55rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.badge.ok::before { background: var(--ok); }
+.badge.warn::before { background: var(--warn); }
+.badge.bad::before { background: var(--bad); }
+.badge b, .signal b { font-weight: 600; }
+.signal small { color: var(--muted); }
+.signal.alert { border-color: var(--bad); color: var(--bad); }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(320px, 26rem) 1fr;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+.column { display: grid; gap: 1rem; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+
+label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: .25rem; }
+
+input, select, textarea, button {
+  font: inherit;
+  color: inherit;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  padding: .45rem .6rem;
+}
+
+input, select, textarea { width: 100%; }
+textarea { font-family: var(--mono); font-size: .82rem; min-height: 7.5rem; resize: vertical; }
+
+button {
+  cursor: pointer;
+  background: var(--surface-alt);
+  white-space: nowrap;
+}
+
+button:hover { border-color: var(--accent); }
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  width: 100%;
+  padding: .6rem;
+}
+
+button.link {
+  background: none;
+  border: none;
+  padding: .1rem .25rem;
+  color: var(--accent);
+  font-size: .78rem;
+}
+
+.field { margin-bottom: .75rem; }
+.row { display: flex; gap: .5rem; align-items: end; }
+.row > * { flex: 1; }
+.row > button { flex: 0 0 auto; }
+
+.hint { color: var(--muted); font-size: .78rem; margin: .6rem 0 0; }
+.hint.warn { color: var(--warn); }
+
+.feedback {
+  margin-top: .75rem;
+  padding: .55rem .7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-size: .82rem;
+  display: none;
+}
+
+.feedback.show { display: block; }
+.feedback.ok { border-color: var(--ok); color: var(--ok); }
+.feedback.bad { border-color: var(--bad); color: var(--bad); }
+.feedback.info { border-color: var(--accent); }
+.feedback ul { margin: .35rem 0 0; padding-left: 1.1rem; }
+
+.balance-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+
+.amount { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.amount.credit { color: var(--ok); }
+.amount.debit { color: var(--bad); }
+.balance-meta { color: var(--muted); font-size: .78rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+
+@keyframes pulse {
+  0% { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  100% { background: transparent; }
+}
+
+.pulse { animation: pulse .8s ease-out; }
+
+table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.empty { color: var(--muted); font-size: .82rem; padding: .75rem 0; }
+
+.drawer {
+  margin: 0 1.25rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.drawer > summary {
+  cursor: pointer;
+  padding: .7rem 1rem;
+  font-weight: 600;
+  font-size: .9rem;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.drawer > summary::before { content: "▸"; color: var(--muted); }
+.drawer[open] > summary::before { content: "▾"; }
+.drawer > summary small { font-weight: 400; color: var(--muted); }
+
+.drawer-body { padding: 0 1rem 1rem; }
+
+.dev-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: .75rem;
+  margin: 0;
+}
+
+legend { font-size: .78rem; color: var(--muted); padding: 0 .3rem; }
+
+.choice { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.choice label { display: inline-flex; align-items: center; gap: .35rem; margin: 0; color: var(--text); font-size: .82rem; }
+.choice input { width: auto; }
+
+.inline-toggle { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; font-size: .82rem; }
+.inline-toggle input[type=checkbox] { width: auto; }
+.inline-toggle input[type=number] { width: 6rem; }
+.inline-toggle span { flex: 1; color: var(--muted); font-size: .78rem; }
+
+.result {
+  margin-top: .5rem;
+  font-size: .8rem;
+  color: var(--muted);
+  font-family: var(--mono);
+  white-space: pre-wrap;
+}
+
+.command {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  margin: .3rem 0;
+}
+
+.command code {
+  flex: 1;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: .35rem .5rem;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.console { margin: 0 1.25rem 1.25rem; }
+.console header { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+.console-actions { display: flex; gap: .5rem; align-items: center; font-size: .8rem; }
+.console-actions label { display: inline-flex; align-items: center; gap: .3rem; margin: 0; color: var(--muted); }
+.console-actions input[type=checkbox] { width: auto; }
+#console-entries { max-height: 26rem; overflow-y: auto; }
+
+.entry { border-bottom: 1px solid var(--border); }
+.entry > summary { cursor: pointer; padding: .4rem .2rem; list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-size: .8rem; }
+.entry > summary::-webkit-details-marker { display: none; }
+.entry .time { color: var(--muted); font-family: var(--mono); }
+.entry .method { font-weight: 600; min-width: 3.2rem; }
+.entry .route { font-family: var(--mono); flex: 1; min-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+.entry .status { font-weight: 700; font-family: var(--mono); }
+.entry .latency { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.chip {
+  font-family: var(--mono);
+  font-size: .72rem;
+  padding: .1rem .4rem;
+  border-radius: 5px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.chip.echo-ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.chip.echo-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+
+.status-2 { color: var(--ok); }
+.status-4 { color: var(--warn); }
+.status-5, .status-0 { color: var(--bad); }
+
+.entry-body { padding: .3rem .2rem .8rem; display: grid; gap: .5rem; }
+.entry-body pre {
+  margin: 0;
+  padding: .5rem .6rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: .76rem;
+  overflow-x: auto;
+  max-height: 14rem;
+}
+
+.entry-body .label { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; }
+
+footer {
+  padding: 0 1.25rem 2rem;
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.scenarios table { font-size: .8rem; }
+.scenarios td:first-child { font-family: var(--mono); white-space: nowrap; color: var(--accent); }
+.scenarios h3 { margin-top: 1rem; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="identity">
+    <h1>Fluxo de Caixa do Lojista</h1>
+    <p>Demonstração das duas APIs direto do navegador — <span id="page-origin"></span></p>
+  </div>
+  <div class="signals">
+    <span class="badge" id="badge-transactions" title="Aguardando /health">Transactions <b>—</b></span>
+    <span class="badge" id="badge-consolidation" title="Aguardando /health">Consolidation <b>—</b></span>
+    <span class="badge" id="badge-rabbitmq" title="Aguardando a Management API">RabbitMQ <b>—</b></span>
+    <span class="signal" id="signal-queue" title="Profundidade da fila (ready + unacked); a estatística do RabbitMQ tem 1–2 s de atraso">
+      Fila <code>transactions.registered</code>: <b id="queue-depth">—</b> <small id="queue-peak">pico —</small>
+    </span>
+    <span class="signal" id="signal-convergence" title="Tempo entre o 201 e o saldo do dia refletir o valor esperado">
+      Convergência: <b id="convergence-value">—</b> <small id="convergence-note"></small>
+    </span>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Novo lançamento</h2>
+    <form id="form-transaction" autocomplete="off">
+      <div class="field">
+        <label for="type">Tipo</label>
+        <select id="type">
+          <option value="Credit">Entrada (Credit)</option>
+          <option value="Debit">Saída (Debit)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="amount">Valor</label>
+        <input type="text" id="amount" value="150,00" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="date">Data <small>(vazio = a API escolhe o dia contábil)</small></label>
+        <input type="date" id="date">
+      </div>
+      <div class="field">
+        <label for="description">Descrição</label>
+        <input type="text" id="description" value="Venda no balcão" spellcheck="false">
+      </div>
+      <button type="submit" class="primary" id="register">Registrar</button>
+    </form>
+    <p class="hint">
+      O formulário é permissivo de propósito: valor é texto livre e nada é bloqueado aqui.
+      Quem valida é o backend — é isso que a demo quer mostrar.
+    </p>
+    <div class="feedback" id="form-feedback"></div>
+  </section>
+
+  <div class="column">
+    <section class="card">
+      <div class="row" style="margin-bottom:.9rem">
+        <div>
+          <label for="selected-date">Data em foco <small>(rege saldo, lista e convergência)</small></label>
+          <input type="date" id="selected-date">
+        </div>
+        <button type="button" id="refresh-all">Atualizar</button>
+      </div>
+      <h2>Saldo do dia</h2>
+      <div class="balance-grid" id="balance-grid">
+        <div>
+          <label>Créditos</label>
+          <div class="amount credit" id="total-credits">—</div>
+        </div>
+        <div>
+          <label>Débitos</label>
+          <div class="amount debit" id="total-debits">—</div>
+        </div>
+        <div>
+          <label>Saldo</label>
+          <div class="amount" id="balance">—</div>
+        </div>
+      </div>
+      <div class="balance-meta">
+        <span>updatedAt: <b id="updated-at">—</b></span>
+        <span>última mudança vista há <b id="stale-for">—</b></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Lançamentos do dia</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>id</th>
+            <th>tipo</th>
+            <th class="num">valor</th>
+            <th>descrição</th>
+            <th>createdAt</th>
+          </tr>
+        </thead>
+        <tbody id="transactions-body"></tbody>
+      </table>
+      <div class="empty" id="transactions-empty">Nenhum lançamento nesta data.</div>
+    </section>
+  </div>
+</main>
+
+<details class="drawer" id="dev-panel">
+  <summary>Painel do desenvolvedor <small>— nada aqui é necessário para o uso básico</small></summary>
+  <div class="drawer-body dev-grid">
+    <fieldset>
+      <legend>Idempotency-Key</legend>
+      <div class="choice">
+        <label><input type="radio" name="idempotency" value="auto" checked> automática</label>
+        <label><input type="radio" name="idempotency" value="fixed"> fixa</label>
+        <label><input type="radio" name="idempotency" value="none"> sem chave</label>
+      </div>
+      <div class="row">
+        <input type="text" id="idempotency-key" spellcheck="false">
+        <button type="button" id="new-key">gerar</button>
+      </div>
+      <p class="hint">Automática: uma UUID nova por envio. Fixa: a mesma em todos — é o modo dos cenários A2 e A3.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>X-Correlation-Id</legend>
+      <div class="choice">
+        <label><input type="radio" name="correlation" value="auto" checked> automático</label>
+        <label><input type="radio" name="correlation" value="fixed"> fixo</label>
+      </div>
+      <div class="row">
+        <input type="text" id="correlation-id" spellcheck="false">
+        <button type="button" id="new-correlation">gerar</button>
+      </div>
+      <p class="hint">Fixe o id e use “copiar grep dos logs” para seguir o mesmo lançamento nos dois serviços.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Envio N× em paralelo</legend>
+      <div class="row">
+        <input type="number" id="parallel-count" min="2" max="50" value="5">
+        <button type="button" id="send-parallel">disparar</button>
+      </div>
+      <p class="hint">Os N envios compartilham a mesma chave (uma nova, se o modo for automático). Sem chave, cada um vira um lançamento.</p>
+      <div class="result" id="parallel-result"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Rajada de consultas ao saldo</legend>
+      <div class="row">
+        <input type="number" id="burst-count" min="10" max="20000" value="1000">
+        <button type="button" id="send-burst">disparar</button>
+      </div>
+      <p class="hint">Ilustrativo: o navegador limita conexões por host e disputa CPU com os serviços. A prova formal do NFR-02 é o k6.</p>
+      <div class="result" id="burst-result"></div>
+    </fieldset>
+
+    <fieldset style="grid-column: 1 / -1">
+      <legend>Payload cru</legend>
+      <textarea id="raw-payload" spellcheck="false"></textarea>
+      <div class="row" style="margin-top:.5rem">
+        <button type="button" id="sync-raw">sincronizar com o formulário</button>
+        <button type="button" id="send-raw">enviar como está</button>
+      </div>
+      <p class="hint">Vai para a API exatamente como está escrito — JSON quebrado, tipo errado ou campo omitido inclusive.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Polling</legend>
+      <div class="inline-toggle">
+        <input type="checkbox" id="poll-balance-on" checked>
+        <span>saldo</span>
+        <input type="number" id="poll-balance-ms" min="250" step="250" value="2000">
+      </div>
+      <div class="inline-toggle">
+        <input type="checkbox" id="poll-health-on" checked>
+        <span>health</span>
+        <input type="number" id="poll-health-ms" min="500" step="500" value="3000">
+      </div>
+      <div class="inline-toggle">
+        <input type="checkbox" id="poll-queue-on" checked>
+        <span>fila</span>
+        <input type="number" id="poll-queue-ms" min="500" step="500" value="2000">
+      </div>
+      <p class="hint">Intervalos em milissegundos. Desligue para deixar o console só com o que você disparar.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Endereços</legend>
+      <div class="field">
+        <label for="transactions-url">Transactions API</label>
+        <input type="text" id="transactions-url" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="consolidation-url">Consolidation API</label>
+        <input type="text" id="consolidation-url" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="management-url">RabbitMQ Management</label>
+        <input type="text" id="management-url" spellcheck="false">
+      </div>
+      <div class="row">
+        <div>
+          <label for="management-user">usuário</label>
+          <input type="text" id="management-user" spellcheck="false">
+        </div>
+        <div>
+          <label for="management-password">senha</label>
+          <input type="text" id="management-password" spellcheck="false">
+        </div>
+      </div>
+      <p class="hint">Credenciais de desenvolvimento do compose. Se o seu <code>.env</code> as sobrescreve, ajuste aqui.</p>
+      <button type="button" id="restore-defaults" style="margin-top:.5rem">restaurar defaults</button>
+    </fieldset>
+  </div>
+</details>
+
+<details class="drawer scenarios" id="scenarios">
+  <summary>Roteiro de cenários <small>— o que disparar, o que o backend responde e o que isso prova</small></summary>
+  <div class="drawer-body">
+    <h3>A — Idempotência de escrita</h3>
+    <table>
+      <tbody>
+        <tr><td>A1</td><td>Modo <b>sem chave</b>, clicar em Registrar 2× rápido</td><td>2× <code>201</code>, duas linhas, saldo conta 2× — o problema que a chave existe para resolver</td></tr>
+        <tr><td>A2</td><td>Modo <b>fixa</b>, clicar 2×</td><td>1º <code>201</code>, depois <code>200</code> com o recurso original; uma linha só</td></tr>
+        <tr><td>A3</td><td>Modo <b>fixa</b> + envio N× em paralelo</td><td>1× <code>201</code> + (N−1)× <code>200</code>, uma linha só — idempotência sob concorrência real</td></tr>
+        <tr><td>A4</td><td>Chave fixa com 65+ caracteres</td><td><code>400</code> “A Idempotency-Key deve ter no máximo 64 caracteres.”</td></tr>
+      </tbody>
+    </table>
+
+    <h3>B — Validação e contrato de erro</h3>
+    <table>
+      <tbody>
+        <tr><td>B1</td><td>Valor <code>0</code> ou negativo</td><td><code>400</code> “O valor do lançamento deve ser maior que zero.”</td></tr>
+        <tr><td>B2</td><td>Valor <code>abc</code></td><td><code>400</code> do model binder, em português, sem vazar tipo interno</td></tr>
+        <tr><td>B3</td><td>Payload cru com <code>"type": "Transfer"</code></td><td><code>400</code> “O tipo do lançamento deve ser 'Credit' ou 'Debit'.”</td></tr>
+        <tr><td>B4</td><td>Descrição vazia ou com mais de 200 caracteres</td><td><code>400</code> com a mensagem de cada regra</td></tr>
+        <tr><td>B5</td><td>Data futura</td><td><code>400</code> “A data do lançamento não pode ser futura.”</td></tr>
+        <tr><td>B6</td><td>Payload cru com JSON quebrado</td><td><code>400</code> “Requisição inválida” apontando o campo, uma única vez</td></tr>
+        <tr><td>B7</td><td>Payload cru sem o campo <code>date</code></td><td><code>201</code> com o dia contábil escolhido pela API (America/Sao_Paulo)</td></tr>
+        <tr><td>B8</td><td>Data retroativa</td><td><code>201</code>; mudar a data em foco mostra o saldo daquele dia atualizado</td></tr>
+        <tr><td>B9</td><td>Curl copiado do console, sem <code>?date=</code></td><td><code>400</code> “A data da consulta é obrigatória (formato yyyy-MM-dd).”</td></tr>
+      </tbody>
+    </table>
+
+    <h3>C — Consistência eventual e NFR-01</h3>
+    <table>
+      <tbody>
+        <tr><td>C1</td><td>Qualquer <code>201</code></td><td>Δt no medidor de convergência (consumo + TTL de 5 s do cache); alerta acima de 15 s</td></tr>
+        <tr><td>C2</td><td>Derrubar o Consolidation (comando abaixo)</td><td><code>201</code> continua; badge vermelho; fila sobe; saldo estagna. Ao religar, a fila drena e o saldo converge</td></tr>
+        <tr><td>C3</td><td>Derrubar o RabbitMQ (comando abaixo)</td><td><code>201</code> continua (o registro é preservado), mas o evento se perde: o saldo não converge nem depois de religar</td></tr>
+      </tbody>
+    </table>
+    <div class="command"><code>docker compose stop -t 0 consolidation-api</code><button type="button" class="link" data-copy="docker compose stop -t 0 consolidation-api">copiar</button></div>
+    <div class="command"><code>docker compose start consolidation-api</code><button type="button" class="link" data-copy="docker compose start consolidation-api">copiar</button></div>
+    <div class="command"><code>docker compose stop -t 0 rabbitmq</code><button type="button" class="link" data-copy="docker compose stop -t 0 rabbitmq">copiar</button></div>
+    <div class="command"><code>docker compose start rabbitmq</code><button type="button" class="link" data-copy="docker compose start rabbitmq">copiar</button></div>
+    <p class="hint">C3 é a janela conhecida da arquitetura atual: sem outbox transacional, um evento publicado enquanto o broker está fora se perde. Está documentado no README como limitação.</p>
+
+    <h3>D — NFR-02: rate limit e cache</h3>
+    <table>
+      <tbody>
+        <tr><td>D1</td><td>Rajada de consultas no painel</td><td>Resumo <code>200</code>×<code>429</code>; nos <code>429</code>, <code>Retry-After</code> visível no console</td></tr>
+        <tr><td>D2</td><td>Observar o card após um lançamento</td><td><code>updatedAt</code> congelado por até 5 s (cache) e então salta — o custo da leitura O(1)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>E — Rastreabilidade · F — Health</h3>
+    <table>
+      <tbody>
+        <tr><td>E1</td><td>Correlation fixo, um POST, “copiar grep dos logs”</td><td>O mesmo id nos logs dos dois serviços, do request HTTP ao upsert do saldo</td></tr>
+        <tr><td>E2</td><td>Qualquer request</td><td><code>X-Correlation-Id</code> da resposta igual ao enviado — visível em toda entrada do console</td></tr>
+        <tr><td>F1</td><td>Derrubar Postgres ou RabbitMQ</td><td>Os badges refletem o que cada <code>/health</code> reporta; a página não inventa diagnóstico</td></tr>
+      </tbody>
+    </table>
+  </div>
+</details>
+
+<section class="card console">
+  <header>
+    <h2>Console de requisições</h2>
+    <div class="console-actions">
+      <label><input type="checkbox" id="log-polling"> registrar polling</label>
+      <button type="button" id="copy-grep">copiar grep dos logs</button>
+      <button type="button" id="clear-console">limpar</button>
+    </div>
+  </header>
+  <div id="console-entries"></div>
+  <div class="empty" id="console-empty">Nada por aqui ainda — registre um lançamento.</div>
+</section>
+
+<footer>
+  Auxílio de demonstração: um arquivo, sem build e sem dependências. O CORS que permite estas chamadas existe
+  <b>apenas em Development</b> nas duas APIs. A prova formal dos NFRs está no README, nos testes e no k6.
+</footer>
+<script>
+'use strict';
+
+const DEFAULTS = {
+  transactionsUrl: 'http://localhost:5001',
+  consolidationUrl: 'http://localhost:5002',
+  managementUrl: 'http://localhost:15672',
+  managementUser: 'cashflow',
+  managementPassword: 'cashflow',
+  idempotencyMode: 'auto',
+  idempotencyKey: '',
+  correlationMode: 'auto',
+  correlationId: '',
+  parallelCount: 5,
+  burstCount: 1000,
+  pollBalanceOn: true,
+  pollBalanceMs: 2000,
+  pollHealthOn: true,
+  pollHealthMs: 3000,
+  pollQueueOn: true,
+  pollQueueMs: 2000,
+  logPolling: false
+};
+
+const STORAGE_KEY = 'cashflow-demo';
+const QUEUE_NAME = 'transactions.registered';
+const CONVERGENCE_ALERT_MS = 15000;
+const MAX_ENTRIES = 200;
+const BURST_CONCURRENCY = 50;
+
+const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+let config = { ...DEFAULTS };
+let entries = [];
+let queuePeak = 0;
+let rawTouched = false;
+let observedBalance = null;
+let lastChangeAt = null;
+let expected = null;
+let pendingSince = null;
+let lastConvergenceMs = null;
+let lastCorrelationSent = null;
+let brokerFromHealth = null;
+let burst429Logged = false;
+const timers = {};
+
+const el = id => document.getElementById(id);
+
+function uuid() {
+  if (typeof crypto.randomUUID === 'function') {
+    try { return crypto.randomUUID(); } catch (error) { /* segue para o gerador manual */ }
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function isoDate(date = new Date()) {
+  const pad = value => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function clamp(value, min, max) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : min;
+}
+
+function short(value) {
+  return value ? String(value).slice(0, 8) : '';
+}
+
+function seconds(ms) {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+function parseJson(text) {
+  try { return JSON.parse(text); } catch (error) { return null; }
+}
+
+function loadConfig() {
+  try {
+    config = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
+  } catch (error) {
+    config = { ...DEFAULTS };
+  }
+  if (!config.idempotencyKey) config.idempotencyKey = uuid();
+  if (!config.correlationId) config.correlationId = uuid();
+}
+
+function saveConfig() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch (error) { /* sessão sem storage: só não persiste */ }
+}
+
+async function http(options) {
+  const { method = 'GET', url, headers = {}, body = null, polling = false, silent = false, timeoutMs = 8000 } = options;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const started = performance.now();
+  const entry = { time: new Date(), method, url, requestHeaders: headers, requestBody: body };
+  const logIt = !silent && (!polling || config.logPolling);
+
+  try {
+    const response = await fetch(url, { method, headers, body, signal: controller.signal, cache: 'no-store' });
+    const text = await response.text();
+
+    entry.status = response.status;
+    entry.latency = Math.round(performance.now() - started);
+    entry.responseHeaders = {
+      'X-Correlation-Id': response.headers.get('X-Correlation-Id'),
+      'Location': response.headers.get('Location'),
+      'Retry-After': response.headers.get('Retry-After'),
+      'Content-Type': response.headers.get('Content-Type')
+    };
+    entry.responseBody = text;
+
+    if (logIt) record(entry);
+
+    return { ok: response.ok, status: response.status, headers: entry.responseHeaders, text, json: parseJson(text), latency: entry.latency };
+  } catch (error) {
+    entry.status = 0;
+    entry.latency = Math.round(performance.now() - started);
+    entry.error = error.name === 'AbortError'
+      ? `sem resposta em ${timeoutMs} ms`
+      : `${error.name}: ${error.message} — serviço fora do ar, endereço errado ou CORS bloqueado`;
+
+    if (logIt) record(entry);
+
+    return { ok: false, status: 0, headers: {}, text: '', json: null, latency: entry.latency, error: entry.error };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function record(entry) {
+  entries.unshift(entry);
+  while (entries.length > MAX_ENTRIES) entries.pop();
+
+  const list = el('console-entries');
+  list.prepend(renderEntry(entry));
+  while (list.children.length > MAX_ENTRIES) list.lastElementChild.remove();
+  el('console-empty').style.display = 'none';
+}
+
+function routeOf(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.pathname + parsed.search;
+  } catch (error) {
+    return url;
+  }
+}
+
+function statusClass(status) {
+  return `status-${Math.floor(status / 100)}`;
+}
+
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined && text !== null) element.textContent = text;
+  return element;
+}
+
+function renderEntry(entry) {
+  const details = node('details', 'entry');
+  const summary = node('summary');
+
+  summary.append(
+    node('span', 'time', entry.time.toLocaleTimeString('pt-BR')),
+    node('span', 'method', entry.method),
+    node('span', 'route', routeOf(entry.url)),
+    node('span', `status ${statusClass(entry.status)}`, entry.status === 0 ? 'ERRO' : String(entry.status)),
+    node('span', 'latency', `${entry.latency} ms`)
+  );
+
+  const sentKey = entry.requestHeaders['Idempotency-Key'];
+  if (sentKey) summary.append(node('span', 'chip', `key ${short(sentKey)}`));
+
+  const sentCorrelation = entry.requestHeaders['X-Correlation-Id'];
+  if (sentCorrelation) summary.append(node('span', 'chip', `corr ${short(sentCorrelation)}`));
+
+  const echoed = entry.responseHeaders && entry.responseHeaders['X-Correlation-Id'];
+  if (echoed) {
+    const matches = !sentCorrelation || echoed.toLowerCase() === sentCorrelation.toLowerCase();
+    summary.append(node('span', `chip ${matches ? 'echo-ok' : 'echo-bad'}`, `eco ${short(echoed)}`));
+  }
+
+  const body = node('div', 'entry-body');
+
+  if (entry.error) body.append(node('div', 'label', 'falha'), node('pre', null, entry.error));
+
+  if (entry.requestBody) body.append(node('div', 'label', 'corpo enviado'), node('pre', null, pretty(entry.requestBody)));
+
+  if (entry.responseHeaders) {
+    const shown = Object.entries(entry.responseHeaders).filter(([, value]) => value);
+    if (shown.length > 0) {
+      body.append(
+        node('div', 'label', 'headers da resposta'),
+        node('pre', null, shown.map(([name, value]) => `${name}: ${value}`).join('\n'))
+      );
+    }
+  }
+
+  if (entry.responseBody) body.append(node('div', 'label', 'corpo recebido'), node('pre', null, pretty(entry.responseBody)));
+
+  const curl = node('button', 'link', 'copiar como curl');
+  curl.addEventListener('click', () => copy(toCurl(entry), curl));
+  body.append(curl);
+
+  details.append(summary, body);
+  return details;
+}
+
+function pretty(text) {
+  const parsed = parseJson(text);
+  return parsed === null ? text : JSON.stringify(parsed, null, 2);
+}
+
+function toCurl(entry) {
+  const quoted = value => `'${String(value).replace(/'/g, `'\\''`)}'`;
+  const parts = [`curl -i -X ${entry.method} ${quoted(entry.url)}`];
+  for (const [name, value] of Object.entries(entry.requestHeaders)) parts.push(`  -H ${quoted(`${name}: ${value}`)}`);
+  if (entry.requestBody) parts.push(`  -d ${quoted(entry.requestBody)}`);
+  return parts.join(' \\\n');
+}
+
+async function copy(text, button) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (error) {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    try { document.execCommand('copy'); } finally { area.remove(); }
+  }
+
+  if (button) {
+    const before = button.textContent;
+    button.textContent = 'copiado';
+    setTimeout(() => { button.textContent = before; }, 1200);
+  }
+}
+
+function selectedDate() {
+  return el('selected-date').value || isoDate();
+}
+
+function formatInstant(value) {
+  if (!value) return '—';
+  const normalized = /(Z|[+-]\d{2}:\d{2})$/.test(value) ? value : `${value}Z`;
+  const instant = new Date(normalized);
+  return Number.isNaN(instant.getTime()) ? value : instant.toLocaleTimeString('pt-BR');
+}
+
+function amountFor(raw) {
+  const text = String(raw).trim();
+  if (text === '') return text;
+  const candidate = text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text;
+  const parsed = Number(candidate);
+  return Number.isFinite(parsed) ? parsed : text;
+}
+
+function formPayload() {
+  const payload = {
+    type: el('type').value,
+    amount: amountFor(el('amount').value),
+    description: el('description').value
+  };
+  const date = el('date').value;
+  if (date) payload.date = date;
+  return JSON.stringify(payload, null, 2);
+}
+
+function syncRawPayload(force = false) {
+  if (rawTouched && !force) return;
+  rawTouched = false;
+  el('raw-payload').value = formPayload();
+}
+
+function nextIdempotencyKey() {
+  if (config.idempotencyMode === 'none') return null;
+  return config.idempotencyMode === 'fixed' ? config.idempotencyKey : uuid();
+}
+
+function nextCorrelationId() {
+  return config.correlationMode === 'fixed' ? config.correlationId : uuid();
+}
+
+function showFeedback(kind, title, messages = []) {
+  const box = el('form-feedback');
+  box.className = `feedback show ${kind}`;
+  box.textContent = '';
+  box.append(node('div', null, title));
+
+  if (messages.length > 0) {
+    const list = node('ul');
+    for (const message of messages) list.append(node('li', null, message));
+    box.append(list);
+  }
+}
+
+function problemMessages(result) {
+  const problem = result.json;
+  const messages = [];
+
+  if (problem && problem.errors) {
+    for (const [field, list] of Object.entries(problem.errors)) {
+      for (const message of list) messages.push(field ? `${field}: ${message}` : message);
+    }
+  }
+
+  if (problem && problem.detail) messages.push(problem.detail);
+  if (result.headers['Retry-After']) messages.push(`Retry-After: ${result.headers['Retry-After']} s`);
+  if (messages.length === 0 && result.text) messages.push(result.text.slice(0, 300));
+
+  return messages;
+}
+
+async function registerTransaction(payloadText, key, quiet = false) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (key) headers['Idempotency-Key'] = key;
+
+  const correlation = nextCorrelationId();
+  headers['X-Correlation-Id'] = correlation;
+  lastCorrelationSent = correlation;
+
+  const result = await http({
+    method: 'POST',
+    url: `${config.transactionsUrl}/api/transactions`,
+    headers,
+    body: payloadText
+  });
+
+  if (result.status === 201 && result.json) {
+    const note = accountForConvergence(result.json);
+    if (!quiet) {
+      const kind = result.json.type === 'Credit' ? 'Entrada' : 'Saída';
+      const messages = [];
+      if (result.headers['Location']) messages.push(`Location: ${result.headers['Location']}`);
+      if (note) messages.push(note);
+      showFeedback('ok', `201 Created — ${kind} de ${money.format(result.json.amount)} em ${result.json.date} (id ${short(result.json.id)})`, messages);
+    }
+  } else if (result.status === 200 && result.json) {
+    if (!quiet) {
+      showFeedback('info', `200 OK — replay: a chave já tinha sido usada e a API devolveu o lançamento original (id ${short(result.json.id)})`,
+        ['O saldo não conta de novo: é o mesmo lançamento.']);
+    }
+  } else if (!quiet) {
+    const title = result.status === 0
+      ? 'Sem resposta'
+      : `${result.status} ${(result.json && result.json.title) || 'Erro'}`;
+    showFeedback('bad', title, result.status === 0 ? [result.error] : problemMessages(result));
+  }
+
+  return result;
+}
+
+function accountForConvergence(transaction) {
+  if (transaction.date !== selectedDate()) {
+    return `Lançado em ${transaction.date}, fora da data em foco — não entra no medidor de convergência.`;
+  }
+
+  const amount = Number(transaction.amount);
+  if (!Number.isFinite(amount)) return null;
+
+  if (!expected) {
+    expected = observedBalance
+      ? {
+          credits: Number(observedBalance.totalCredits),
+          debits: Number(observedBalance.totalDebits),
+          balance: Number(observedBalance.balance)
+        }
+      : { credits: 0, debits: 0, balance: 0 };
+  }
+
+  if (transaction.type === 'Credit') {
+    expected.credits += amount;
+    expected.balance += amount;
+  } else {
+    expected.debits += amount;
+    expected.balance -= amount;
+  }
+
+  if (pendingSince === null) pendingSince = Date.now();
+  renderConvergence();
+
+  return null;
+}
+
+function resetConvergence() {
+  expected = null;
+  pendingSince = null;
+  lastConvergenceMs = null;
+  renderConvergence();
+}
+
+function checkConvergence(balance) {
+  if (!expected || pendingSince === null) return;
+
+  const near = (a, b) => Math.abs(Number(a) - Number(b)) < 0.005;
+  const converged = near(balance.totalCredits, expected.credits)
+    && near(balance.totalDebits, expected.debits)
+    && near(balance.balance, expected.balance);
+
+  if (!converged) return;
+
+  lastConvergenceMs = Date.now() - pendingSince;
+  pendingSince = null;
+  renderConvergence();
+}
+
+function renderConvergence() {
+  const signal = el('signal-convergence');
+  const value = el('convergence-value');
+  const note = el('convergence-note');
+  signal.classList.remove('alert');
+
+  if (pendingSince !== null) {
+    const waiting = Date.now() - pendingSince;
+    value.textContent = `aguardando ${seconds(waiting)}`;
+    note.textContent = `esperado ${money.format(expected.balance)}`;
+    if (waiting > CONVERGENCE_ALERT_MS) signal.classList.add('alert');
+    return;
+  }
+
+  if (lastConvergenceMs === null) {
+    value.textContent = '—';
+    note.textContent = '';
+    return;
+  }
+
+  value.textContent = seconds(lastConvergenceMs);
+  note.textContent = 'último Δt';
+  if (lastConvergenceMs > CONVERGENCE_ALERT_MS) signal.classList.add('alert');
+}
+
+async function refreshBalance(polling = false) {
+  const date = selectedDate();
+  const headers = polling ? {} : { 'X-Correlation-Id': nextCorrelationId() };
+  const result = await http({ url: `${config.consolidationUrl}/api/daily-balance/${date}`, headers, polling });
+
+  if (!result.ok || !result.json) {
+    const updated = el('updated-at');
+    updated.textContent = 'sem resposta';
+    updated.title = result.error || `A consulta de saldo respondeu ${result.status}.`;
+    return;
+  }
+
+  renderBalance(result.json);
+  checkConvergence(result.json);
+}
+
+function renderBalance(balance) {
+  const first = observedBalance === null;
+  const changed = first
+    || Number(observedBalance.totalCredits) !== Number(balance.totalCredits)
+    || Number(observedBalance.totalDebits) !== Number(balance.totalDebits)
+    || Number(observedBalance.balance) !== Number(balance.balance)
+    || observedBalance.updatedAt !== balance.updatedAt;
+
+  observedBalance = balance;
+
+  el('total-credits').textContent = money.format(balance.totalCredits);
+  el('total-debits').textContent = money.format(balance.totalDebits);
+  el('balance').textContent = money.format(balance.balance);
+  el('updated-at').textContent = formatInstant(balance.updatedAt);
+  el('updated-at').title = '';
+
+  if (changed) {
+    lastChangeAt = Date.now();
+    if (!first) {
+      const grid = el('balance-grid');
+      grid.classList.remove('pulse');
+      void grid.offsetWidth;
+      grid.classList.add('pulse');
+    }
+  }
+}
+
+async function refreshTransactions(polling = false) {
+  const date = selectedDate();
+  const headers = polling ? {} : { 'X-Correlation-Id': nextCorrelationId() };
+  const result = await http({ url: `${config.transactionsUrl}/api/transactions?date=${date}`, headers, polling });
+
+  const body = el('transactions-body');
+  body.textContent = '';
+
+  if (!result.ok || !Array.isArray(result.json)) {
+    el('transactions-empty').textContent = result.status === 0
+      ? 'Transactions API inacessível.'
+      : `A consulta respondeu ${result.status}.`;
+    el('transactions-empty').style.display = 'block';
+    return;
+  }
+
+  for (const transaction of result.json) {
+    const row = node('tr');
+    const id = node('td', 'mono', short(transaction.id));
+    id.title = transaction.id;
+    row.append(
+      id,
+      node('td', null, transaction.type === 'Credit' ? 'Entrada' : 'Saída'),
+      node('td', 'num', money.format(transaction.amount)),
+      node('td', null, transaction.description),
+      node('td', 'mono', formatInstant(transaction.createdAt))
+    );
+    body.append(row);
+  }
+
+  el('transactions-empty').textContent = 'Nenhum lançamento nesta data.';
+  el('transactions-empty').style.display = result.json.length === 0 ? 'block' : 'none';
+}
+
+async function healthOf(base) {
+  const result = await http({ url: `${base}/health`, polling: true, timeoutMs: 4000 });
+
+  if (result.status === 0) return { status: 'inacessível', checks: {}, detail: result.error };
+  if (!result.json) return { status: `HTTP ${result.status}`, checks: {} };
+
+  const checks = {};
+  for (const check of result.json.checks || []) checks[check.name] = check.status;
+
+  return { status: result.json.status, checks };
+}
+
+function paintBadge(id, label, status, title) {
+  const badge = el(id);
+  const tone = status === 'Healthy' || status === 'Running' ? 'ok' : status === 'Degraded' ? 'warn' : status ? 'bad' : '';
+  badge.className = `badge ${tone}`;
+  badge.textContent = '';
+  badge.append(document.createTextNode(`${label} `), node('b', null, status || '—'));
+  badge.title = title;
+}
+
+async function refreshHealth() {
+  const [transactions, consolidation] = await Promise.all([
+    healthOf(config.transactionsUrl),
+    healthOf(config.consolidationUrl)
+  ]);
+
+  const describe = health => Object.entries(health.checks).map(([name, status]) => `${name}: ${status}`).join(' · ')
+    || health.detail
+    || 'sem detalhes';
+
+  paintBadge('badge-transactions', 'Transactions', transactions.status, describe(transactions));
+  paintBadge('badge-consolidation', 'Consolidation', consolidation.status, describe(consolidation));
+
+  brokerFromHealth = transactions.checks.rabbitmq || null;
+}
+
+function brokerFromHealthOnly(reason) {
+  const status = brokerFromHealth || 'sem leitura';
+  paintBadge('badge-rabbitmq', 'RabbitMQ', status, brokerFromHealth
+    ? `${reason} Status derivado do check "rabbitmq" do /health da Transactions API.`
+    : reason);
+}
+
+async function refreshQueue() {
+  if (location.protocol === 'file:') {
+    el('queue-depth').textContent = 'n/d';
+    el('queue-peak').textContent = 'requer http';
+    el('signal-queue').title = 'A Management API do RabbitMQ recusa a origem null de file://. Sirva a página por http (veja o README) para ver a profundidade da fila.';
+    brokerFromHealthOnly('A Management API não aceita a origem null de file://.');
+    return;
+  }
+
+  const credentials = `${config.managementUser}:${config.managementPassword}`;
+  const result = await http({
+    url: `${config.managementUrl}/api/queues/%2F/${QUEUE_NAME}`,
+    headers: { Authorization: `Basic ${btoa(credentials)}` },
+    polling: true,
+    timeoutMs: 5000
+  });
+
+  if (!result.ok || !result.json) {
+    el('queue-depth').textContent = '—';
+    el('queue-peak').textContent = `pico ${queuePeak}`;
+    brokerFromHealthOnly(result.status === 0
+      ? 'Management API inacessível.'
+      : `Management API respondeu ${result.status}.`);
+    return;
+  }
+
+  const ready = Number(result.json.messages_ready || 0);
+  const unacked = Number(result.json.messages_unacknowledged || 0);
+  const depth = Number.isFinite(Number(result.json.messages)) ? Number(result.json.messages) : ready + unacked;
+
+  queuePeak = Math.max(queuePeak, depth);
+  el('queue-depth').textContent = depth;
+  el('queue-peak').textContent = `pico ${queuePeak}`;
+  el('signal-queue').title = `ready ${ready} · unacked ${unacked} — a estatística do RabbitMQ tem 1–2 s de atraso`;
+
+  paintBadge('badge-rabbitmq', 'RabbitMQ', 'Running', `Fila ${QUEUE_NAME}: ${depth} mensagem(ns) na Management API.`);
+}
+
+async function sendParallel() {
+  const count = clamp(config.parallelCount, 2, 50);
+  const key = config.idempotencyMode === 'none'
+    ? null
+    : (config.idempotencyMode === 'fixed' ? config.idempotencyKey : uuid());
+  const payload = formPayload();
+  const button = el('send-parallel');
+
+  button.disabled = true;
+  el('parallel-result').textContent = `disparando ${count} POSTs…`;
+
+  const results = await Promise.all(Array.from({ length: count }, () => registerTransaction(payload, key, true)));
+
+  const tally = new Map();
+  for (const result of results) {
+    const label = result.status === 0 ? 'sem resposta' : String(result.status);
+    tally.set(label, (tally.get(label) || 0) + 1);
+  }
+
+  const summary = [...tally.entries()].sort().map(([status, times]) => `${times}× ${status}`).join(' · ');
+  el('parallel-result').textContent = `${count} envios ${key ? `com a chave ${short(key)}` : 'sem chave'} → ${summary}`;
+  button.disabled = false;
+
+  await Promise.all([refreshTransactions(), refreshBalance()]);
+}
+
+function logBurstSample(response, url, text, latency) {
+  if (burst429Logged) return;
+  burst429Logged = true;
+
+  record({
+    time: new Date(),
+    method: 'GET',
+    url,
+    requestHeaders: {},
+    requestBody: null,
+    status: response.status,
+    latency,
+    responseHeaders: {
+      'X-Correlation-Id': response.headers.get('X-Correlation-Id'),
+      'Retry-After': response.headers.get('Retry-After'),
+      'Content-Type': response.headers.get('Content-Type')
+    },
+    responseBody: text
+  });
+}
+
+async function runBurst() {
+  const total = clamp(config.burstCount, 10, 20000);
+  const url = `${config.consolidationUrl}/api/daily-balance/${selectedDate()}`;
+  const counts = { ok: 0, limited: 0, other: 0, failed: 0 };
+  const button = el('send-burst');
+
+  button.disabled = true;
+  burst429Logged = false;
+  el('burst-result').textContent = `disparando ${total} consultas…`;
+
+  let issued = 0;
+  const started = performance.now();
+
+  const worker = async () => {
+    while (issued < total) {
+      issued++;
+      const at = performance.now();
+
+      try {
+        const response = await fetch(url, { cache: 'no-store' });
+        const text = await response.text();
+
+        if (response.status === 200) counts.ok++;
+        else if (response.status === 429) {
+          counts.limited++;
+          logBurstSample(response, url, text, Math.round(performance.now() - at));
+        } else counts.other++;
+      } catch (error) {
+        counts.failed++;
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(BURST_CONCURRENCY, total) }, worker));
+
+  const elapsed = (performance.now() - started) / 1000;
+  const lines = [
+    `${total} consultas em ${elapsed.toFixed(1)} s (~${Math.round(total / elapsed)} req/s no navegador)`,
+    `200: ${counts.ok} · 429: ${counts.limited} · outros: ${counts.other} · falhas: ${counts.failed}`
+  ];
+
+  if (counts.limited === 0) {
+    lines.push('Nenhum 429: o navegador não passou do limite configurado. Resultado correto — a prova formal do NFR-02 é o k6.');
+  }
+
+  el('burst-result').textContent = lines.join('\n');
+  button.disabled = false;
+}
+
+function copyGrep(button) {
+  const correlation = lastCorrelationSent || (config.correlationMode === 'fixed' ? config.correlationId : null);
+
+  if (!correlation) {
+    showFeedback('info', 'Ainda não há correlation id: dispare um lançamento primeiro.');
+    return;
+  }
+
+  copy(`docker compose logs transactions-api consolidation-api | grep ${correlation}`, button);
+}
+
+const TEXT_FIELDS = [
+  ['transactions-url', 'transactionsUrl', true],
+  ['consolidation-url', 'consolidationUrl', true],
+  ['management-url', 'managementUrl', true],
+  ['management-user', 'managementUser', false],
+  ['management-password', 'managementPassword', false],
+  ['idempotency-key', 'idempotencyKey', false],
+  ['correlation-id', 'correlationId', false]
+];
+
+const NUMBER_FIELDS = [
+  ['parallel-count', 'parallelCount'],
+  ['burst-count', 'burstCount'],
+  ['poll-balance-ms', 'pollBalanceMs'],
+  ['poll-health-ms', 'pollHealthMs'],
+  ['poll-queue-ms', 'pollQueueMs']
+];
+
+const TOGGLE_FIELDS = [
+  ['poll-balance-on', 'pollBalanceOn'],
+  ['poll-health-on', 'pollHealthOn'],
+  ['poll-queue-on', 'pollQueueOn'],
+  ['log-polling', 'logPolling']
+];
+
+function applyConfigToInputs() {
+  for (const [id, key] of TEXT_FIELDS) el(id).value = config[key];
+  for (const [id, key] of NUMBER_FIELDS) el(id).value = config[key];
+  for (const [id, key] of TOGGLE_FIELDS) el(id).checked = config[key];
+
+  for (const radio of document.querySelectorAll('input[name=idempotency]')) radio.checked = radio.value === config.idempotencyMode;
+  for (const radio of document.querySelectorAll('input[name=correlation]')) radio.checked = radio.value === config.correlationMode;
+}
+
+function schedule(name, action, enabled, interval) {
+  clearInterval(timers[name]);
+  if (enabled) timers[name] = setInterval(action, Math.max(250, Number(interval) || 1000));
+}
+
+function schedulePolling() {
+  schedule('balance', () => refreshBalance(true), config.pollBalanceOn, config.pollBalanceMs);
+  schedule('health', refreshHealth, config.pollHealthOn, config.pollHealthMs);
+  schedule('queue', refreshQueue, config.pollQueueOn, config.pollQueueMs);
+}
+
+function refreshAll() {
+  refreshBalance();
+  refreshTransactions();
+  refreshHealth();
+  refreshQueue();
+}
+
+function tick() {
+  el('stale-for').textContent = lastChangeAt === null ? '—' : seconds(Date.now() - lastChangeAt);
+  if (pendingSince !== null) renderConvergence();
+}
+
+function bind() {
+  el('form-transaction').addEventListener('submit', async event => {
+    event.preventDefault();
+    await registerTransaction(formPayload(), nextIdempotencyKey());
+    await Promise.all([refreshTransactions(), refreshBalance()]);
+  });
+
+  for (const id of ['type', 'amount', 'date', 'description']) {
+    el(id).addEventListener('input', () => syncRawPayload());
+    el(id).addEventListener('change', () => syncRawPayload());
+  }
+
+  el('selected-date').addEventListener('change', () => {
+    observedBalance = null;
+    lastChangeAt = null;
+    resetConvergence();
+    refreshBalance();
+    refreshTransactions();
+  });
+
+  el('refresh-all').addEventListener('click', refreshAll);
+
+  el('new-key').addEventListener('click', () => {
+    config.idempotencyKey = uuid();
+    el('idempotency-key').value = config.idempotencyKey;
+    saveConfig();
+  });
+
+  el('new-correlation').addEventListener('click', () => {
+    config.correlationId = uuid();
+    el('correlation-id').value = config.correlationId;
+    saveConfig();
+  });
+
+  el('send-parallel').addEventListener('click', sendParallel);
+  el('send-burst').addEventListener('click', runBurst);
+
+  el('raw-payload').addEventListener('input', () => { rawTouched = true; });
+  el('sync-raw').addEventListener('click', () => syncRawPayload(true));
+
+  el('send-raw').addEventListener('click', async () => {
+    await registerTransaction(el('raw-payload').value, nextIdempotencyKey());
+    await Promise.all([refreshTransactions(), refreshBalance()]);
+  });
+
+  el('copy-grep').addEventListener('click', event => copyGrep(event.currentTarget));
+
+  el('clear-console').addEventListener('click', () => {
+    entries = [];
+    el('console-entries').textContent = '';
+    el('console-empty').style.display = 'block';
+  });
+
+  for (const button of document.querySelectorAll('[data-copy]')) {
+    button.addEventListener('click', () => copy(button.dataset.copy, button));
+  }
+
+  for (const [id, key, isUrl] of TEXT_FIELDS) {
+    el(id).addEventListener('change', () => {
+      const value = el(id).value.trim();
+      config[key] = isUrl ? value.replace(/\/+$/, '') : value;
+      el(id).value = config[key];
+      saveConfig();
+      refreshAll();
+    });
+  }
+
+  for (const [id, key] of NUMBER_FIELDS) {
+    el(id).addEventListener('change', () => {
+      config[key] = Number(el(id).value);
+      saveConfig();
+      schedulePolling();
+    });
+  }
+
+  for (const [id, key] of TOGGLE_FIELDS) {
+    el(id).addEventListener('change', () => {
+      config[key] = el(id).checked;
+      saveConfig();
+      schedulePolling();
+    });
+  }
+
+  for (const radio of document.querySelectorAll('input[name=idempotency]')) {
+    radio.addEventListener('change', () => {
+      config.idempotencyMode = radio.value;
+      saveConfig();
+    });
+  }
+
+  for (const radio of document.querySelectorAll('input[name=correlation]')) {
+    radio.addEventListener('change', () => {
+      config.correlationMode = radio.value;
+      saveConfig();
+    });
+  }
+
+  el('restore-defaults').addEventListener('click', () => {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (error) { /* nada a limpar */ }
+    config = { ...DEFAULTS, idempotencyKey: uuid(), correlationId: uuid() };
+    saveConfig();
+    applyConfigToInputs();
+    schedulePolling();
+    refreshAll();
+  });
+}
+
+function init() {
+  loadConfig();
+  applyConfigToInputs();
+
+  el('page-origin').textContent = location.protocol === 'file:'
+    ? 'aberta direto do arquivo (file://)'
+    : location.origin;
+
+  const today = isoDate();
+  el('selected-date').value = today;
+  el('date').value = today;
+
+  syncRawPayload(true);
+  bind();
+  refreshAll();
+  schedulePolling();
+  setInterval(tick, 500);
+}
+
+init();
+</script>
+</body>
+</html>
