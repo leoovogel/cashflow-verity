@@ -34,7 +34,7 @@ Com a infraestrutura e as duas APIs no ar:
 ./scripts/smoke-e2e.sh
 ```
 
-Registra um lançamento e aguarda o saldo do dia refletir o valor na projeção, falhando se não convergir em 15 segundos.
+Registra um lançamento na `Transactions.Api` e aguarda o saldo do dia refletir o valor no `GET /api/daily-balance/{date}` da `Consolidation.Api`, falhando se não convergir em 15 segundos.
 
 ## Build e testes
 

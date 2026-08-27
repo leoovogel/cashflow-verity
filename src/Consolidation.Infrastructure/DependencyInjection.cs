@@ -1,4 +1,5 @@
 using Consolidation.Application.Ports;
+using Consolidation.Infrastructure.Caching;
 using Consolidation.Infrastructure.Messaging;
 using Consolidation.Infrastructure.Persistence;
 using Consolidation.Infrastructure.Projections;
@@ -22,6 +23,18 @@ public static class DependencyInjection
                 npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, ConsolidationDbContext.Schema)));
 
         services.AddScoped<IDailyBalanceProjection, DailyBalanceProjection>();
+
+        services.AddMemoryCache();
+
+        services.AddOptions<DailyBalanceCacheOptions>()
+            .Bind(configuration.GetSection(DailyBalanceCacheOptions.SectionName));
+
+        services.AddSingleton<DailyBalanceCache>();
+
+        services.AddScoped<DailyBalanceReader>();
+        services.AddScoped<IDailyBalanceReader>(provider => new CachedDailyBalanceReader(
+            provider.GetRequiredService<DailyBalanceReader>(),
+            provider.GetRequiredService<DailyBalanceCache>()));
 
         services.AddOptions<RabbitMqOptions>()
             .Bind(configuration.GetSection(RabbitMqOptions.SectionName))
