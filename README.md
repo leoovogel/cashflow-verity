@@ -5,30 +5,30 @@ Controle de lançamentos diários (entradas e saídas) com relatório consolidad
 | | |
 |---|---|
 | **Stack** | .NET 10 · ASP.NET Core · EF Core 10 · PostgreSQL 17 · RabbitMQ 4 · Docker Compose |
-| **Testes** | 236 testes, `dotnet test` verde sem Docker |
+| **Testes** | 251 testes, `dotnet test` verde sem Docker |
 | **Provas** | NFR-01 por script executável · NFR-02 por k6 (100% de sucesso a 50 req/s) |
 | **Demo** | [`demo/dashboard.html`](demo/dashboard.html) — opera as duas APIs pelo navegador, sem build |
 
-**Índice** — [Subir tudo](#subir-tudo-com-um-comando) · [Roteiro de avaliação](#roteiro-de-avaliação-em-5-minutos) · [Página de demo](#página-de-demonstração) · [API](#contratos-de-api) · [Arquitetura](#arquitetura) · [Idempotência](#idempotência-derivada-no-servidor) · [Núcleo contábil](#o-núcleo-contábil-e-a-inversão-de-terminologia) · [Provas dos NFRs](#provas-dos-requisitos-não-funcionais) · [Decisões](#decisões-técnicas-e-trade-offs) · [Testes](#testes) · [Limitações](#limitações-conhecidas) · [Melhorias futuras](#melhorias-futuras)
+**Índice** — [Como rodar](#como-rodar) · [Como testar](#como-testar) · [Página de demo](#página-de-demonstração) · [API](#contratos-de-api) · [Arquitetura](#arquitetura) · [Idempotência](#idempotência-derivada-no-servidor) · [Núcleo contábil](#o-núcleo-contábil-e-a-inversão-de-terminologia) · [Provas dos NFRs](#provas-dos-requisitos-não-funcionais) · [Decisões](#decisões-técnicas-e-trade-offs) · [Testes](#testes) · [Limitações](#limitações-conhecidas) · [Melhorias futuras](#melhorias-futuras)
 
 ---
 
-## Subir tudo com um comando
+## Como rodar
 
-**Pré-requisitos:** Docker e Docker Compose. Nada mais — o SDK do .NET vem nas imagens de build.
+Só precisa de **Docker** — o SDK do .NET vem nas imagens de build.
 
 ```bash
 cp .env.example .env
 docker compose up -d
 ```
 
-Sobem PostgreSQL 17, RabbitMQ 4 (management em `http://localhost:15672`) e as duas APIs, cada uma esperando o banco e o broker ficarem saudáveis antes de iniciar. Migrations e o seed do plano de contas são aplicados automaticamente no start. Portas e credenciais são configuráveis pelo `.env`.
+Sobem PostgreSQL, RabbitMQ e as duas APIs; migrations e seed são aplicados sozinhos no start. Portas e credenciais são configuráveis pelo `.env`.
 
-| Serviço | Endereço | Swagger |
-|---------|----------|---------|
-| Transactions API | `http://localhost:5001` | [`/swagger`](http://localhost:5001/swagger) |
-| Consolidation API | `http://localhost:5002` | [`/swagger`](http://localhost:5002/swagger) |
-| RabbitMQ management | `http://localhost:15672` | usuário e senha do `.env` (`cashflow`/`cashflow`) |
+| Serviço | Endereço |
+|---------|----------|
+| Transactions API — registra os lançamentos | `http://localhost:5001` · [Swagger](http://localhost:5001/swagger) |
+| Consolidation API — consulta o saldo do dia | `http://localhost:5002` · [Swagger](http://localhost:5002/swagger) |
+| RabbitMQ management | `http://localhost:15672` · `cashflow`/`cashflow` |
 
 Registrar um lançamento e ver o saldo do dia:
 
@@ -40,29 +40,35 @@ curl -X POST http://localhost:5001/api/transactions \
 curl http://localhost:5002/api/daily-balance/$(TZ=America/Sao_Paulo date +%F)
 ```
 
-## Roteiro de avaliação em 5 minutos
+Ou faça tudo pelo navegador com a [página de demo](#página-de-demonstração):
+
+```bash
+open demo/dashboard.html
+```
+
+## Como testar
 
 Quatro comandos, cada um provando um critério diferente:
 
 ```bash
+dotnet test
+```
+**251 testes**, verdes sem Docker. Requer só o SDK do .NET 10.
+
+```bash
 ./scripts/smoke-e2e.sh
 ```
-Registra um lançamento e aguarda o saldo refletir o valor no relatório do **outro serviço**, falhando se não convergir em 15 s. Converge em 4–6 s.
+Fluxo ponta a ponta: registra um lançamento e aguarda o saldo refletir no relatório do **outro serviço**. Converge em 4–6 s; falha se passar de 15 s.
 
 ```bash
 ./scripts/demo-resilience.sh
 ```
-Prova do NFR-01: derruba o container do Consolidation, registra 5 lançamentos que precisam continuar respondendo `201`, mostra a fila durável acumulando os eventos, religa e faz polling até o saldo convergir sozinho. Deixa o ambiente como encontrou, inclusive se falhar no meio.
+**Prova do NFR-01:** derruba o container do Consolidation, registra 5 lançamentos que continuam respondendo `201`, mostra a fila durável acumulando, religa e espera o saldo convergir sozinho. Deixa o ambiente como encontrou, inclusive se falhar no meio.
 
 ```bash
 ACCOUNTING_DAY=$(TZ=America/Sao_Paulo date +%F) k6 run load-tests/daily-balance.js
 ```
-Prova do NFR-02: 50 req/s por 60 s no endpoint de saldo. Falha se a taxa de sucesso cair abaixo de 95%. Requer [k6](https://k6.io/docs/get-started/installation/); os resultados medidos estão [documentados abaixo](#nfr-02--50-reqs-com-perda-máxima-de-5).
-
-```bash
-dotnet test
-```
-251 testes, sem precisar de Docker. Requer o SDK do .NET 10.
+**Prova do NFR-02:** 50 req/s por 60 s no endpoint de saldo, com **100% de sucesso** medido (o orçamento era 5% de perda). Requer [k6](https://k6.io/docs/get-started/installation/); os números completos estão [documentados abaixo](#nfr-02--50-reqs-com-perda-máxima-de-5).
 
 ## Página de demonstração
 
@@ -305,7 +311,7 @@ Os tetos de conexão (`Maximum Pool Size` de 30 e 20) também saíram de mediç�
 dotnet test
 ```
 
-194 testes, organizados por aquilo que provam — nomes descrevem a regra de negócio, não o método sob teste:
+251 testes (103 unitários + 148 de integração), organizados por aquilo que provam — nomes descrevem a regra de negócio, não o método sob teste:
 
 | Onde | O que provam |
 |---|---|
